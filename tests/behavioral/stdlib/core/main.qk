@@ -57,6 +57,11 @@ let main() {
   assert(std.io.wprint(writer, "slice: {}!", numbers).is_ok(), "format integer slice")
   assert(output.as_str().eq("slice: [1, 2, 3, 4]!"), "integer slice contents")
   output.clear()
+  let mut mutable_numbers: [2]i32 = [5, 6]
+  let mutable_slice: []mut i32 = mutable_numbers[:]
+  assert(std.io.wprint(writer, "mutable: {}!", mutable_slice).is_ok(), "format mutable integer slice")
+  assert(output.as_str().eq("mutable: [5, 6]!"), "mutable integer slice contents")
+  output.clear()
   let missing = Unformattable.{ value=7 }
   assert(std.io.wprintln(writer, "{} {x} {}", missing, "wrong", 42.(i32)).is_ok(), "format mistakes continue")
   assert(output.as_str().eq("<format error> <format error> 42\n"), "format mistakes preserve later arguments and newline")

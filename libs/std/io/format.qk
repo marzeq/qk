@@ -188,6 +188,10 @@ let ([]$Element: Format).format(self, writer: *mut dyn Writer): Result(Unit, Err
   return write_byte(writer, ']')
 }
 
+let ([]mut $Element: Format).format(self, writer: *mut dyn Writer): Result(Unit, Error) {
+  return self.([]Element).format(writer)
+}
+
 pub let (std.strings.StringBuilder).format(
   self,
   writer: *mut dyn Writer,

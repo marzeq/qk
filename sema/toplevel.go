@@ -330,7 +330,11 @@ func (a *Analyser) collectPatternMethodSignature(n *parser.FunctionDefNode) {
 			a.errorf(n, "parameterized functions cannot be exported")
 		}
 	}
-	parameterizedParameters := a.makeParameterizedParameters(n.Name, n.ParameterizedParameters)
+	// Structural methods can share a name while having distinct owners. Their
+	// type parameters still belong to separate declarations.
+	parameterizedParameters := a.makeParameterizedParameters(
+		n.Name+"@"+n.Loc.FilePath+":"+strconv.Itoa(n.Loc.Offset), n.ParameterizedParameters,
+	)
 	previousBindings := a.typeParameterBindings
 	if len(parameterizedParameters) != 0 {
 		a.typeParameterBindings = make(map[string]types.Type, len(parameterizedParameters))

@@ -1747,6 +1747,12 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 					break
 				}
 			}
+			if specializedExplicitCast(n.Operand, n.Operand.GetType(), targetType) {
+				// A symbolic source can still have a known, valid representation
+				// conversion, such as []mut T to []T.
+				n.ParameterizedAssertion = false
+				break
+			}
 			n.AssertionMatches = n.Operand.GetType().Equals(targetType)
 			break
 		}
