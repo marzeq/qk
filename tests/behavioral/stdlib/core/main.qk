@@ -69,6 +69,9 @@ let main() {
   let missing_slice: []Unformattable = [missing]
   assert(std.io.wprint(writer, "{} done", missing_slice).is_ok(), "unformattable slice does not stop output")
   assert(output.as_str().eq("<format error> done"), "unformattable slice uses format marker")
+  output.clear()
+  assert(std.io.wprintln(writer, "{} 1", Unit.{}).is_ok(), "named literal passes through any")
+  assert(output.as_str().eq("<format error> 1\n"), "inline unformattable value continues output")
   arena.deinit()
 
   std.io.println("stdlib ok")

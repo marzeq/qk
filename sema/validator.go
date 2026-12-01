@@ -3098,7 +3098,7 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 		return n
 	}
 
-	if n, ok := node.(*parser.StructLiteralNode); ok {
+	if n, ok := node.(*parser.StructLiteralNode); ok && n.Symbol == nil {
 		v.validateStructLiteralWithExpected(n, expected)
 		return n
 	}
