@@ -23,6 +23,7 @@ type Analyser struct {
 	methods                       map[string]map[string]*symbols.Symbol
 	structuralMethods             map[string][]*symbols.Symbol
 	concreteTypes                 map[string]types.Type
+	runtimeTraitRecasts           []*parser.CastNode
 	nominalTraits                 map[string]types.TraitType
 	errors                        []error
 	currentMod                    string

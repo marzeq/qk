@@ -172,6 +172,22 @@ let (cstr).format(self, writer: *mut dyn Writer): Result(Unit, Error) {
   return write_bytes(writer, self[0:length])
 }
 
+let ([]$Element: Format).format(self, writer: *mut dyn Writer): Result(Unit, Error) {
+  let error = write_byte(writer, '[')
+  match error { .Err(e) => { return .Err(e) }, .Ok(_) => {} }
+
+  for let mut i: usz = 0; i < len(self); i += 1 {
+    let error = self[i].format(writer)
+    match error { .Err(e) => { return .Err(e) }, .Ok(_) => {} }
+    if i + 1 < len(self) {
+      let error = write_bytes(writer, ", ".([]u8))
+      match error { .Err(e) => { return .Err(e) }, .Ok(_) => {} }
+    }
+  }
+
+  return write_byte(writer, ']')
+}
+
 pub let (std.strings.StringBuilder).format(
   self,
   writer: *mut dyn Writer,

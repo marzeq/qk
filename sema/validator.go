@@ -1694,6 +1694,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				}
 				n.TraitRecast = true
 				n.TraitCandidates = v.analyser.runtimeTraitCastCandidates(targetTrait.Trait, targetTrait.Mutable, n)
+				v.analyser.runtimeTraitRecasts = append(v.analyser.runtimeTraitRecasts, n)
 				break
 			}
 			targetPointer, pointerTarget := types.Underlying(targetType).(types.PointerType)
@@ -3156,6 +3157,7 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 				}
 				reference := &parser.UnaryOpNode{Op: op, Operand: node, Loc: node.GetLoc(), Type: pointer}
 				if !target.Mutable || v.validateReferenceTarget(reference, node, true) {
+					v.analyser.registerRuntimeConcreteType(got)
 					return &parser.CastNode{
 						Operand: reference, Loc: node.GetLoc(), Type: expected,
 						TraitConversion: true, ConcreteType: got,
@@ -3173,6 +3175,7 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 			}
 			reference := &parser.UnaryOpNode{Op: op, Operand: node, Loc: node.GetLoc(), Type: pointer}
 			if !target.Mutable || v.validateReferenceTarget(reference, node, true) {
+				v.analyser.registerRuntimeConcreteType(got)
 				return &parser.CastNode{Operand: reference, Loc: node.GetLoc(), Type: expected, TraitConversion: true, ConcreteType: got, TraitMethods: methods}
 			}
 			return node

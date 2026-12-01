@@ -139,6 +139,19 @@ func (a *Analyser) structuralConformance(from types.Type, target types.TraitPoin
 		if !traitMethodShapeMatches(requirement, available, pointer.Base) {
 			return nil, false
 		}
+		if ownerBindings != nil && len(method.ParameterizedParameters) != 0 {
+			arguments := make([]types.Type, len(method.ParameterizedParameters))
+			for j, parameter := range method.ParameterizedParameters {
+				arguments[j] = ownerBindings[parameter.Key()]
+			}
+			if !hasTypeParameters(arguments) {
+				instance := a.specializeParameterizedFunction(method, arguments, at)
+				if instance == nil {
+					return nil, false
+				}
+				method = instance.Symbol
+			}
+		}
 		if requirement.Receiver == types.TraitReceiverValue && !types.IsComplete(pointer.Base) {
 			return nil, false
 		}
@@ -160,7 +173,29 @@ func (v *Validator) traitConversion(node parser.ExpressionNode, expected types.T
 		return nil, false
 	}
 	pointer, _ := concretePointer(node.GetType())
+	v.analyser.registerRuntimeConcreteType(pointer.Base)
 	return &parser.CastNode{Operand: node, Loc: node.GetLoc(), Type: expected, TraitConversion: true, ConcreteType: pointer.Base, TraitMethods: methods}, true
+}
+
+func (a *Analyser) registerRuntimeConcreteType(concrete types.Type) {
+	if concrete != nil && types.IsComplete(concrete) {
+		a.concreteTypes["runtime:"+concrete.String()] = concrete
+	}
+}
+
+// Recasts in library bodies are validated before their callers. Fill their
+// candidate tables after all modules have supplied concrete trait values.
+func (a *Analyser) RefreshRuntimeTraitCasts() {
+	for _, cast := range a.runtimeTraitRecasts {
+		targetType := cast.GetType()
+		if cast.Checked {
+			targetType = cast.CheckedType
+		}
+		target, ok := a.traitPointer(targetType)
+		if ok {
+			cast.TraitCandidates = a.runtimeTraitCastCandidates(target.Trait, target.Mutable, cast)
+		}
+	}
 }
 
 func (a *Analyser) runtimeTraitCastCandidates(trait types.TraitType, mutable bool, at parser.Node) []parser.TraitCastCandidate {
@@ -181,8 +216,14 @@ func (a *Analyser) sortedConcreteTypes() []types.Type {
 	}
 	sort.Strings(keys)
 	result := make([]types.Type, 0, len(keys))
+	seen := make(map[string]bool, len(keys))
 	for _, key := range keys {
-		result = append(result, a.concreteTypes[key])
+		concrete := a.concreteTypes[key]
+		if seen[concrete.String()] {
+			continue
+		}
+		seen[concrete.String()] = true
+		result = append(result, concrete)
 	}
 	return result
 }

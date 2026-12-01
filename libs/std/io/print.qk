@@ -4,9 +4,7 @@ import core.build
 
 
 let write_format_error(writer: *mut dyn Writer): Result(Unit, Error) {
-  let error = "<?>".format(writer)
-  if error.is_err() { return error }
-  return .Err(Error.InvalidData)
+  return write_bytes(writer, "<format error>".([]u8))
 }
 
 let format_print_argument(

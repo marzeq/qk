@@ -194,6 +194,7 @@ func runSemanticModuleBodies(mods map[string]*ModuleInfo, analyser *sema.Analyse
 	if len(validator.Errors()) != 0 {
 		return validator.Errors(), warnings
 	}
+	analyser.RefreshRuntimeTraitCasts()
 	return nil, warnings
 }
 
