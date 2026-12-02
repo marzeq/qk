@@ -70,6 +70,10 @@ let main() {
   assert(std.io.wprint(writer, "mutable: {}!", mutable_slice).is_ok(), "format mutable integer slice")
   assert(output.as_str().eq("mutable: [5, 6]!"), "mutable integer slice contents")
   output.clear()
+  let embedded = $embed("main.qk").(str)
+  assert(std.io.wprint(writer, "{}", embedded).is_ok(), "format embedded source as string")
+  assert(output.as_str().eq(embedded), "embedded string keeps its nominal type")
+  output.clear()
   let missing = Unformattable.{ value=7 }
   assert(std.io.wprintln(writer, "{} {x} {}", missing, "wrong", 42.(i32)).is_ok(), "format mistakes continue")
   assert(output.as_str().eq("<format error: value does not implement Format> <format error: specifier 'x' requires an unsigned integer> 42\n"), "format mistakes preserve later arguments and newline")

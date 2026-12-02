@@ -1053,6 +1053,10 @@ func (e *Evaluator) operand(operand Operand, frame *evalFrame) (EvalValue, error
 		if !ok {
 			return EvalValue{}, fmt.Errorf("compile-time use of undefined IR value %d", operand.Value)
 		}
+		// A value operand may reinterpret a value with the same representation
+		// (for example []u8 as str) without a separate Cast instruction.
+		// Preserve that declared type when the value leaves the evaluator.
+		value.Type = operand.Type
 		return value, nil
 	case OperandIntConst:
 		value, ok := new(big.Int).SetString(operand.IntValue, 0)

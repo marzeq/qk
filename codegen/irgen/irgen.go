@@ -2071,7 +2071,7 @@ func (g *Generator) emitRuntimePanic(messageText string) {
 }
 
 func (g *Generator) generateStringLiteralExpr(node *parser.StringLiteralNode) ir.Operand {
-	sliceType, ok := types.Underlying(node.GetType()).(types.SliceType)
+	_, ok := types.Underlying(node.GetType()).(types.SliceType)
 	if !ok {
 		panic("string literal must have slice type")
 	}
@@ -2083,9 +2083,9 @@ func (g *Generator) generateStringLiteralExpr(node *parser.StringLiteralNode) ir
 	g.Emit(ir.StringConst{Dest: stringPtrID, Value: node.Value})
 	stringPtr := ir.ValueOperand(stringPtrID, types.PointerType{Base: types.PrimitiveU8})
 
-	slicePtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: sliceType})
+	slicePtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: node.GetType()})
 	g.Emit(ir.AddressOf{Dest: slicePtrID, Slot: tmpSlot})
-	slicePtr := ir.ValueOperand(slicePtrID, types.PointerType{Base: sliceType})
+	slicePtr := ir.ValueOperand(slicePtrID, types.PointerType{Base: node.GetType()})
 
 	basePtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: types.PrimitiveU8})
 	g.Emit(ir.FieldAddress{Dest: basePtrID, Base: slicePtr, Field: "0"})
@@ -2095,9 +2095,9 @@ func (g *Generator) generateStringLiteralExpr(node *parser.StringLiteralNode) ir
 	g.Emit(ir.FieldAddress{Dest: lenPtrID, Base: slicePtr, Field: "1"})
 	g.Emit(ir.StorePtr{Ptr: ir.ValueOperand(lenPtrID, types.PointerType{Base: types.PrimitiveUsz}), Value: ir.IntConstOperand(fmt.Sprintf("%d", len(node.Value)), types.PrimitiveUsz)})
 
-	loaded := g.currentFunction.NewValueOfType(sliceType)
+	loaded := g.currentFunction.NewValueOfType(node.GetType())
 	g.Emit(ir.Load{Dest: loaded, Slot: tmpSlot})
-	return ir.ValueOperand(loaded, sliceType)
+	return ir.ValueOperand(loaded, node.GetType())
 }
 
 func (g *Generator) generateCStringLiteralExpr(node *parser.CStringLiteralNode) ir.Operand {
