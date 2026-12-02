@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -950,7 +951,7 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 						}
 					}
 				}
-				value, handled, err := e.coreTypesCall(instruction, intrinsicArgs, frame.identity)
+				value, handled, err := e.compilerImplCall(instruction, intrinsicArgs, frame.identity)
 				if instruction.Name == "__qk_assert" {
 					value, handled, err = evalAssertion(instruction, args)
 				}
@@ -1129,7 +1130,20 @@ func sameEvalLocation(left, right shared.Location) bool {
 	return left.FilePath == right.FilePath && left.Offset == right.Offset && left.EndOffset == right.EndOffset
 }
 
-func (e *Evaluator) coreTypesCall(call Call, args []EvalValue, invocation string) (EvalValue, bool, error) {
+func (e *Evaluator) compilerImplCall(call Call, args []EvalValue, invocation string) (EvalValue, bool, error) {
+	if call.CompilerImpl == "core.build.file" {
+		if len(args) != 0 {
+			return EvalValue{}, true, fmt.Errorf("core.build.file expects no arguments")
+		}
+		if call.SourceLoc.FilePath == "" {
+			return EvalValue{}, true, fmt.Errorf("core.build.file requires a source file")
+		}
+		path, err := filepath.Abs(call.SourceLoc.FilePath)
+		if err != nil {
+			return EvalValue{}, true, fmt.Errorf("core.build.file: %w", err)
+		}
+		return evalStringValue(path), true, nil
+	}
 	if call.CompilerImpl == "core.types.satisfies" {
 		if len(args) != 2 || args[0].TypeValue == nil || args[1].TypeValue == nil {
 			return EvalValue{}, true, fmt.Errorf("core.types.satisfies requires two completed type values")

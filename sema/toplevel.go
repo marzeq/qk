@@ -117,7 +117,7 @@ func (a *Analyser) collectPlainFunctionSignature(n *parser.FunctionDefNode) {
 		DefinitionModule:        a.currentMod,
 		ParameterizedParameters: parameterizedParameters,
 		Template:                len(parameterizedParameters) != 0,
-		CompileTimeOnly:         n.CompileTimeOnly,
+		CompileTimeOnly:         n.CompileTimeOnly || a.currentMod == "core.build" && n.Name == "file" && n.Attributes.Get(attributes.AttributeTypeCompilerImpl) != nil,
 	}
 	setValueParameterPositions(sym, n.Args)
 

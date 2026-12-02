@@ -37,6 +37,7 @@ pub let has_libc: bool = $%t
 pub let has_filesystem: bool = $%t
 pub let has_environment: bool = $%t
 pub let has_process_exit: bool = $%t
+pub let file(): str @compiler_impl
 `, facts.OS, facts.Architecture, facts.Environment, host.OS, host.Architecture, host.Environment,
 		mode, facts.PointerBits, facts.CCharSigned, config.Freestanding,
 		facts.HasHostedCapabilities, facts.HasHostedCapabilities, facts.HasHostedCapabilities, facts.HasHostedCapabilities)

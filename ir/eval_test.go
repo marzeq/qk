@@ -95,12 +95,12 @@ func TestCompilerImplementationDispatchUsesDeclarationIdentity(t *testing.T) {
 		CompilerImpl: "core.types.StructBuilder.new",
 		Signature:    FunctionSignature{ReturnType: types.PrimitiveU64},
 	}
-	value, handled, err := evaluator.coreTypesCall(call, nil, "test")
+	value, handled, err := evaluator.compilerImplCall(call, nil, "test")
 	if err != nil || !handled || value.builder == nil {
 		t.Fatalf("declaration dispatch: value=%#v handled=%v err=%v", value, handled, err)
 	}
 	call.CompilerImpl = ""
-	_, handled, err = evaluator.coreTypesCall(call, nil, "test")
+	_, handled, err = evaluator.compilerImplCall(call, nil, "test")
 	if err != nil || handled {
 		t.Fatalf("native name dispatched without identity: handled=%v err=%v", handled, err)
 	}

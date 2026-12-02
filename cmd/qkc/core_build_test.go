@@ -3,12 +3,14 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/marzeq/qk/attributes"
 	"github.com/marzeq/qk/ir"
 	"github.com/marzeq/qk/loader"
+	"github.com/marzeq/qk/parser"
 )
 
 func TestCoreBuildIsAvailableWithoutStdlib(t *testing.T) {
@@ -67,6 +69,70 @@ let main(): void {}
 	)
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCoreBuildFileUsesCallSiteAbsolutePath(t *testing.T) {
+	directory := t.TempDir()
+	mainPath := filepath.Join(directory, "main.qk")
+	helperPath := filepath.Join(directory, "helper.qk")
+	frontend, err := runFrontend(
+		&Args{mainModule: ".", noStdlib: true}, loader.StageConfig{},
+		map[string]string{
+			mainPath: `module main
+import core.build
+let direct: str = $core.build.file()
+let indirect: str = $where()
+let main() {}`,
+			helperPath: `module main
+import core.build
+let where(): str = core.build.file()`,
+		},
+		map[string]string{mainPath: ".", helperPath: "."},
+		map[string]bool{mainPath: false, helperPath: false}, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"direct": mainPath, "indirect": helperPath}
+	for _, node := range frontend.modules["."].Root.Body {
+		declaration, ok := node.(*parser.DeclarationNode)
+		if !ok || want[declaration.Name] == "" {
+			continue
+		}
+		literal, ok := declaration.Value.(*parser.StaticSliceNode)
+		if !ok {
+			t.Fatalf("%s value is %T, want a staged string", declaration.Name, declaration.Value)
+		}
+		var bytes []byte
+		for _, element := range literal.Elements {
+			value, err := strconv.ParseUint(element.Integer, 10, 8)
+			if err != nil {
+				t.Fatal(err)
+			}
+			bytes = append(bytes, byte(value))
+		}
+		if got := string(bytes); got != want[declaration.Name] {
+			t.Errorf("%s = %q, want %q", declaration.Name, got, want[declaration.Name])
+		}
+		delete(want, declaration.Name)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing staged file results: %v", want)
+	}
+}
+
+func TestCoreBuildFileRequiresCompileTimeContext(t *testing.T) {
+	const source = `module main
+import core.build
+let main() { _ = core.build.file() }`
+	_, err := runFrontend(
+		&Args{mainModule: ".", noStdlib: true}, loader.StageConfig{},
+		map[string]string{"main.qk": source}, map[string]string{"main.qk": "."},
+		map[string]bool{"main.qk": false}, nil,
+	)
+	if err == nil || !strings.Contains(err.Error(), "requires compile-time execution") {
+		t.Fatalf("got %v, want a compile-time-only call error", err)
 	}
 }
 
