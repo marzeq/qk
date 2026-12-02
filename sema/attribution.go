@@ -402,11 +402,14 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 
 	case *parser.EmbedNode:
 		n.SetType(types.SliceType{Base: types.PrimitiveU8})
-		if filepath.IsAbs(n.Path) {
-			a.errorf(n, "embed path must be relative to the source file")
+		if n.PathExpr != nil {
+			a.errorf(n.PathExpr, "embed path must be a compile-time str")
 			break
 		}
-		path := filepath.Join(filepath.Dir(n.Loc.FilePath), filepath.FromSlash(n.Path))
+		path := filepath.FromSlash(n.Path)
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(filepath.Dir(n.Loc.FilePath), path)
+		}
 		contents, err := os.ReadFile(path)
 		if err != nil {
 			a.errorf(n, "cannot embed %q: %v", n.Path, err)

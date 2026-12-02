@@ -438,6 +438,7 @@ func (n *StringLiteralNode) GetType() types.Type    { return n.Type }
 
 type EmbedNode struct {
 	Path        string
+	PathExpr    ExpressionNode
 	Contents    string
 	CompileTime bool
 	Loc         shared.Location

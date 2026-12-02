@@ -1075,17 +1075,23 @@ func (p *Parser) ParseEmbedExpression() (*EmbedNode, error) {
 	for p.Match(tokeniser.TokenNewline) {
 		p.Inc()
 	}
-	if !p.Match(tokeniser.TokenString) {
-		return nil, shared.NewError(p.CurrLoc(), "expected file path string in 'embed'")
+	path, err := p.ParseExpression()
+	if err != nil {
+		return nil, err
 	}
-	path := p.Consume().Value
 	for p.Match(tokeniser.TokenNewline) {
 		p.Inc()
 	}
 	if !p.Expect(tokeniser.TokenCloseParen) {
 		return nil, shared.NewError(p.PrevLoc(), "expected ')' after 'embed' path")
 	}
-	return &EmbedNode{Path: path, Loc: p.SpanFrom(begin)}, nil
+	node := &EmbedNode{Loc: p.SpanFrom(begin)}
+	if literal, ok := path.(*StringLiteralNode); ok {
+		node.Path = literal.Value
+	} else {
+		node.PathExpr = path
+	}
+	return node, nil
 }
 
 // ParseInlineAsmExpression parses:

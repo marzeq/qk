@@ -604,6 +604,28 @@ func (s *stageSelector) selectExpression(expression parser.ExpressionNode) (pars
 		}
 	case *parser.SizeOfExprNode:
 		node.Operand, err = s.selectExpression(node.Operand)
+	case *parser.EmbedNode:
+		if node.PathExpr != nil {
+			value, resolved, evaluateErr := s.evaluate(node.PathExpr)
+			if evaluateErr != nil {
+				return nil, evaluateErr
+			}
+			if !resolved {
+				if s.parameterizedFunction != nil {
+					s.parameterizedFunction.DeferredStage = true
+					return expression, nil
+				}
+				s.needsIR = true
+				s.deferExpression(node.PathExpr)
+				return expression, nil
+			}
+			path, pathErr := stageEmbedPath(value)
+			if pathErr != nil {
+				return nil, shared.NewError(node.PathExpr.GetLoc(), "%s", pathErr)
+			}
+			node.Path = path
+			node.PathExpr = nil
+		}
 	case *parser.AlignOfNode:
 		node.Operand, err = s.selectType(node.Operand)
 		if err == nil {
@@ -698,11 +720,32 @@ func isLayoutPrefix(expression parser.ExpressionNode) bool {
 }
 
 func isEmbedPrefix(expression parser.ExpressionNode) bool {
+	if cast, ok := expression.(*parser.CastNode); ok {
+		return isEmbedPrefix(cast.Operand)
+	}
 	prefix, ok := expression.(*parser.CompileTimeExpressionNode)
 	return ok && isEmbedExpression(prefix.Operand)
 }
 
+func stageEmbedPath(value stageValue) (string, error) {
+	if value.kind != stageSlice || value.typ == nil || !value.typ.Equals(types.StrType()) {
+		return "", fmt.Errorf("embed path must be a compile-time str")
+	}
+	path := make([]byte, len(value.elements))
+	for i, element := range value.elements {
+		byteValue, err := strconv.ParseUint(element.Integer, 10, 8)
+		if err != nil {
+			return "", fmt.Errorf("embed path contains an invalid byte")
+		}
+		path[i] = byte(byteValue)
+	}
+	return string(path), nil
+}
+
 func isEmbedExpression(expression parser.ExpressionNode) bool {
+	if cast, ok := expression.(*parser.CastNode); ok {
+		return isEmbedExpression(cast.Operand)
+	}
 	_, ok := expression.(*parser.EmbedNode)
 	return ok
 }
@@ -717,6 +760,8 @@ func isLayoutExpression(expression parser.ExpressionNode) bool {
 
 func markLayoutCompileTime(expression parser.ExpressionNode) bool {
 	switch node := expression.(type) {
+	case *parser.CastNode:
+		return markLayoutCompileTime(node.Operand)
 	case *parser.SizeOfNode:
 		node.CompileTime = true
 	case *parser.SizeOfExprNode:
@@ -1916,6 +1961,8 @@ func collectStageFunctionReferences(node parser.Node, names map[string]bool) {
 		collectStageFunctionReferences(node.End, names)
 	case *parser.CastNode:
 		collectStageFunctionReferences(node.Operand, names)
+	case *parser.EmbedNode:
+		collectStageFunctionReferences(node.PathExpr, names)
 	case *parser.StructLiteralNode:
 		for _, field := range node.Fields {
 			collectStageFunctionReferences(field.R, names)
