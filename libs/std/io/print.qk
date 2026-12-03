@@ -1,6 +1,7 @@
 module std.io
 
 import core.build
+import std.strings
 
 
 let write_format_error(writer: *mut dyn Writer, reason: str): Result(Unit, Error) {
@@ -252,8 +253,21 @@ pub let print(format: str, arguments: ...any): Result(Unit, Error) =
 
 pub let println(format: str, arguments: ...any): Result(Unit, Error) =
   wprintln(stdout.&mut.(*mut dyn Writer), format, arguments...)
-
 }
+
+pub let sbprint(
+  builder: *mut std.strings.StringBuilder,
+  format: str,
+  arguments: ...any
+): Result(Unit, Error) =
+  wprint(builder.(*mut dyn Writer), format, arguments...)
+
+pub let sbprintln(
+  builder: *mut std.strings.StringBuilder,
+  format: str,
+  arguments: ...any
+): Result(Unit, Error) =
+  wprintln(builder.(*mut dyn Writer), format, arguments...)
 
 $if core.build.has_filesystem {
   pub let fprint(
