@@ -140,7 +140,7 @@ func (a *Analyser) DeclareModule(root *parser.RootNode, path string, trustedStan
 	a.collectTopLevel(root)
 	if path == "core" {
 		for _, symbol := range mod.Scope.Symbols {
-			if symbol.Kind == symbols.SymbolKindType && symbol.Public {
+			if symbol.Public {
 				_ = a.universe.Define(symbol)
 			}
 		}

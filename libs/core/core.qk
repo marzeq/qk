@@ -302,6 +302,32 @@ pub let Compare = trait {
   let ge(self, other: Self): bool
 }
 
+pub let min($T: type(Compare), values: ...T): T {
+  if len(values) == 0 { panic("min requires at least one value") }
+  let mut result = values[0]
+
+  for value in values[1:] {
+    if value.lt(result) {
+      result = value
+    }
+  }
+
+  return result
+}
+
+pub let max($T: type(Compare), values: ...T): T {
+  if len(values) == 0 { panic("max requires at least one value") }
+  let mut result = values[0]
+
+  for value in values[1:] {
+    if value.gt(result) {
+      result = value
+    }
+  }
+
+  return result
+}
+
 pub let BitAnd = trait {
   let bit_and(self, other: Self): Self
 }

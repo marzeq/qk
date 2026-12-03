@@ -1502,7 +1502,7 @@ func staticTraitView(node parser.ExpressionNode) *types.StaticTraitView {
 	case *parser.CastNode:
 		return n.StaticTraitView
 	case *parser.IdentifierNode:
-		if n.Symbol != nil {
+		if n.Symbol != nil && n.Symbol.StaticTraitView != nil {
 			return n.Symbol.StaticTraitView
 		}
 	case *parser.UnaryOpNode:

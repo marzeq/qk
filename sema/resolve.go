@@ -256,6 +256,11 @@ func (a *Analyser) explicitCallTypeArguments(
 	explicitCount := 0
 	limit := min(len(parameters)-parameterOffset, len(arguments))
 	for count := limit; count > 0; count-- {
+		// The expanded final argument is always a runtime slice, even when
+		// its identifier could also be parsed as a type name.
+		if call.VariadicExpansion && count == len(arguments) {
+			continue
+		}
 		if !validRuntimeArity(len(arguments) - count) {
 			continue
 		}

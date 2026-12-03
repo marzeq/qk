@@ -11,7 +11,26 @@ import (
 
 let Unformattable = struct { value: i32 }
 
+let Ranked = struct {
+  value: i32
+
+  let lt(self, other: Ranked): bool = self.value < other.value
+  let le(self, other: Ranked): bool = self.value <= other.value
+  let gt(self, other: Ranked): bool = self.value > other.value
+  let ge(self, other: Ranked): bool = self.value >= other.value
+}
+
 let main() {
+  assert(min(3.(i32), 1.(i32), 2.(i32)) == 1, "variadic min")
+  assert(max(3.(i32), 1.(i32), 2.(i32)) == 3, "variadic max")
+  assert(min(7.(i32)) == 7 && max(7.(i32)) == 7, "single value")
+  let extremes: []i32 = [9, -4, 3]
+  assert(min(extremes...) == -4, "inferred slice spread min")
+  assert(max(i32, extremes...) == 9, "explicit slice spread max")
+  let ranked: []Ranked = [Ranked.{value=4}, Ranked.{value=-2}, Ranked.{value=7}]
+  assert(min(ranked...).value == -2 && max(ranked...).value == 7, "comparable values")
+  assert(mix_hash(42) == 42.(u64).hash(), "unqualified core function")
+
   let text = "  hello world  "
   assert(text.trim().eq("hello world"), "trim")
   assert(text.contains("world") && text.starts_with("  he") && text.ends_with("d  "), "string search")
