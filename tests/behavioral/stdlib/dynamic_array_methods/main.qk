@@ -21,6 +21,15 @@ let main() {
 
   let filtered, filtered_ok = values.filter(even)
   assert(filtered_ok && filtered.length() == 1 && filtered.get(0) == 2)
+
+  let selected, ok = values.filter(|value| => value > 1)
+  assert(ok && selected.length() == 2)
+  let converted, ok = selected.map(|value| => {
+    let result = value.(i64) * 3
+    return result
+  })
+  assert(ok && converted.get(0) == 6 && converted.get(1) == 9)
+
   assert(values.fold(i64, 10, add) == 16)
   assert(values.any(even) && values.all(positive))
   let found, found_ok = values.find_if(even)

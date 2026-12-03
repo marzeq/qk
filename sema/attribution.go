@@ -633,9 +633,7 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 		} else if n.Symbol != nil {
 			n.SetType(types.PrimitiveVoid)
 		}
-		for _, arg := range n.Args {
-			a.attributeExpr(arg)
-		}
+		a.attributeCallArguments(n)
 		if (n.Symbol == nil && anyErrorExpression(n.Callee)) ||
 			(n.Symbol != nil && hasErrorSignature(n.Symbol.Signature)) ||
 			anyErrorExpression(n.Args...) {
@@ -1273,6 +1271,66 @@ func functionPointerType(t types.Type) (types.FunctionType, bool) {
 	}
 	function, ok := types.Underlying(pointer.Base).(types.FunctionType)
 	return function, ok
+}
+
+func (a *Attributor) attributeCallArguments(call *parser.FunctionCallNode) {
+	// Non-lambda arguments can fix type parameters needed to type a lambda's
+	// parameters. Attribute those lambdas before the call result is used by a
+	// following statement, including a multi-result declaration.
+	for _, arg := range call.Args {
+		if _, isLambda := arg.(*parser.LambdaNode); !isLambda {
+			a.attributeExpr(arg)
+		}
+	}
+	if call.Symbol == nil || call.Symbol.Signature == nil {
+		for _, arg := range call.Args {
+			if lambda, ok := arg.(*parser.LambdaNode); ok {
+				a.attributeLambda(lambda, nil, false)
+			}
+		}
+		return
+	}
+
+	signature := call.Symbol.Signature
+	bindings := make(map[string]types.Type)
+	if call.Symbol.Template {
+		actuals := make([]types.Type, len(call.Args))
+		for i, arg := range call.Args {
+			if _, isLambda := arg.(*parser.LambdaNode); !isLambda {
+				actuals[i] = arg.GetType()
+			}
+		}
+		fixed := call.Symbol.TypeArguments
+		if call.Name != nil && len(call.Name.ResolvedTypeArgs) != 0 {
+			fixed = call.Name.ResolvedTypeArgs
+		}
+		arguments, err := inferParameterizedArgumentsForCall(
+			call.Symbol.ParameterizedParameters, signature.Parameters, actuals,
+			fixed, nil, nil, signature.TypedVariadic, call.VariadicExpansion, true, call.Method,
+		)
+		if err == nil {
+			for i, parameter := range call.Symbol.ParameterizedParameters {
+				if i < len(arguments) {
+					bindings[parameter.Key()] = arguments[i]
+				}
+			}
+		}
+	}
+	for i, arg := range call.Args {
+		lambda, ok := arg.(*parser.LambdaNode)
+		if !ok {
+			continue
+		}
+		var expected types.Type
+		if i < len(signature.Parameters) {
+			expected = types.Substitute(signature.Parameters[i], bindings)
+			if function, ok := functionPointerType(expected); ok && types.HasTypeParameter(function.ReturnType) {
+				function.ReturnType = nil
+				expected = types.PointerType{Base: function}
+			}
+		}
+		a.attributeLambda(lambda, expected, false)
+	}
 }
 
 func (a *Attributor) attributeLambda(n *parser.LambdaNode, expected types.Type, requireComplete bool) {
