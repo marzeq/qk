@@ -107,7 +107,7 @@ func SubstituteParameters(value Type, bindings map[string]Type) Type {
 	case DefinedType:
 		value.Underlying = SubstituteParameters(value.Underlying, bindings)
 		value.TypeArguments = substituteTypes(value.TypeArguments, bindings)
-		return value
+		return refreshedParameterizedName(value)
 	case PointerType:
 		value.Base = SubstituteParameters(value.Base, bindings)
 		return value
@@ -489,7 +489,7 @@ func Substitute(t Type, arguments map[string]Type) Type {
 		for i := range t.TypeArguments {
 			t.TypeArguments[i] = Substitute(t.TypeArguments[i], arguments)
 		}
-		return t
+		return refreshedParameterizedName(t)
 	case *AliasRef:
 		return t
 	case PointerType:
@@ -565,6 +565,18 @@ func Substitute(t Type, arguments map[string]Type) Type {
 	default:
 		return t
 	}
+}
+
+func refreshedParameterizedName(t DefinedType) DefinedType {
+	if t.ParameterizedName == "" {
+		return t
+	}
+	arguments := make([]string, len(t.TypeArguments))
+	for i, argument := range t.TypeArguments {
+		arguments[i] = argument.String()
+	}
+	t.Name = t.ParameterizedName + "(" + strings.Join(arguments, ", ") + ")"
+	return t
 }
 
 // Identity returns a deterministic, declaration-sensitive encoding suitable

@@ -278,6 +278,66 @@ pub let DynamicArray($T: type) = struct {
   pub let duplicate(self): (DynamicArray(T), bool) =
     DynamicArray(T).from_slice(self.allocator, self.as_slice())
 
+  pub let map(self, $U: type, transform: *(T): U): (DynamicArray(U), bool) {
+    let result, allocated = DynamicArray(U).with_capacity(self.allocator, self.count)
+    if !allocated { return result, false }
+    let mut mapped = result
+    for let mut index: usz = 0; index < self.count; index += 1 {
+      mapped.ptr[index] = transform(self.ptr[index])
+    }
+    mapped.count = self.count
+    return mapped, true
+  }
+
+  pub let filter(self, predicate: *(T): bool): (DynamicArray(T), bool) {
+    let mut result = DynamicArray(T).init(self.allocator)
+    for let mut index: usz = 0; index < self.count; index += 1 {
+      let value = self.ptr[index]
+      if predicate(value) && !result.append(value) {
+        result.deinit()
+        return DynamicArray(T).init(self.allocator), false
+      }
+    }
+    return result, true
+  }
+
+  pub let fold(self, $U: type, initial: U, combine: *(U, T): U): U {
+    let mut result = initial
+    for let mut index: usz = 0; index < self.count; index += 1 {
+      result = combine(result, self.ptr[index])
+    }
+    return result
+  }
+
+  pub let for_each(self, visit: *(T): void): void {
+    for let mut index: usz = 0; index < self.count; index += 1 {
+      visit(self.ptr[index])
+    }
+  }
+
+  pub let any(self, predicate: *(T): bool): bool {
+    for let mut index: usz = 0; index < self.count; index += 1 {
+      if predicate(self.ptr[index]) { return true }
+    }
+    return false
+  }
+
+  pub let all(self, predicate: *(T): bool): bool {
+    for let mut index: usz = 0; index < self.count; index += 1 {
+      if !predicate(self.ptr[index]) { return false }
+    }
+    return true
+  }
+
+  pub let find_if(self, predicate: *(T): bool): (T, bool) {
+    for let mut index: usz = 0; index < self.count; index += 1 {
+      let value = self.ptr[index]
+      if predicate(value) { return value, true }
+    }
+    let missing: T = ---
+    return missing, false
+  }
+
   pub let clear(*mut self): void {
     self.count = 0
   }

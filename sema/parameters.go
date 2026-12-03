@@ -574,6 +574,9 @@ func (a *Analyser) specializeParameterizedFunction(template *symbols.Symbol, arg
 
 func (a *Analyser) materializeParameterizedFunction(instance *parser.FunctionDefNode, template *symbols.Symbol, info *parameterizedFunctionInfo) {
 	instanceSymbol := instance.Symbol
+	// Constant and variadic wrappers are emitted from this concrete source body.
+	// Keep it in executable IR even when ordinary calls use the lazy template.
+	instanceSymbol.Referenced = true
 	arguments := instanceSymbol.TypeArguments
 	substitutions := typeSubstitutionBindings(template.ParameterizedParameters, arguments)
 	name := instanceSymbol.Name

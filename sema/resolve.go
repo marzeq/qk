@@ -241,6 +241,12 @@ func (a *Analyser) explicitCallTypeArguments(
 		required--
 		maximum--
 	}
+	// An instance method's owner parameters come from its receiver. Explicit
+	// leading type arguments name only the parameters declared by the method.
+	parameterOffset := 0
+	if receiverOmitted && len(signature.Parameters) != 0 {
+		parameterOffset = min(len(parameters), len(methodOwnerTypeParameters(signature.Parameters[0])))
+	}
 	validRuntimeArity := func(count int) bool {
 		if signature.Variadic || signature.TypedVariadic {
 			return count >= required
@@ -248,7 +254,7 @@ func (a *Analyser) explicitCallTypeArguments(
 		return count >= required && count <= maximum
 	}
 	explicitCount := 0
-	limit := min(len(parameters), len(arguments))
+	limit := min(len(parameters)-parameterOffset, len(arguments))
 	for count := limit; count > 0; count-- {
 		if !validRuntimeArity(len(arguments) - count) {
 			continue
@@ -272,8 +278,8 @@ func (a *Analyser) explicitCallTypeArguments(
 	result := make([]types.Type, len(parameters))
 	for i, parameter := range parameters {
 		result[i] = parameter
-		if i < explicitCount {
-			node, _ := callArgumentAsTypeNode(call, i)
+		if i >= parameterOffset && i-parameterOffset < explicitCount {
+			node, _ := callArgumentAsTypeNode(call, i-parameterOffset)
 			result[i] = a.resolveTypeNode(node)
 		}
 	}

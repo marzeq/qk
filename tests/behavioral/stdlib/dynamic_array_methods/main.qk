@@ -1,0 +1,40 @@
+module main
+
+import std.alloc
+import std.collections
+
+let twice(value: i32): i64 = value.(i64) * 2
+let even(value: i32): bool = value % 2 == 0
+let positive(value: i32): bool = value > 0
+let add(total: i64, value: i32): i64 = total + value.(i64)
+let visit(value: i32): void { assert(value > 0) }
+
+let main() {
+  let mut arena = std.alloc.Arena.init()
+  let allocator = arena.as_allocator()
+  let mut values = std.collections.DynamicArray(i32).init(allocator)
+  assert(values.append(1) && values.append(2) && values.append(3))
+
+  let mapped, mapped_ok = values.map(i64, twice)
+  assert(mapped_ok && mapped.length() == 3)
+  assert(mapped.get(0) == 2 && mapped.get(2) == 6)
+
+  let filtered, filtered_ok = values.filter(even)
+  assert(filtered_ok && filtered.length() == 1 && filtered.get(0) == 2)
+  assert(values.fold(i64, 10, add) == 16)
+  assert(values.any(even) && values.all(positive))
+  let found, found_ok = values.find_if(even)
+  assert(found_ok && found == 2)
+  values.for_each(visit)
+
+  let empty = std.collections.DynamicArray(i32).init(allocator)
+  let empty_map, empty_ok = empty.map(i64, twice)
+  assert(empty_ok && empty_map.length() == 0)
+  let _, empty_found = empty.find_if(even)
+  assert(!empty_found)
+  assert(!empty.any(even) && empty.all(positive))
+
+  let option = Option(i32).Some(3).map(i64, twice)
+  assert(option.unwrap() == 6)
+  arena.deinit()
+}

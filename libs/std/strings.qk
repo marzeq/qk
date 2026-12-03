@@ -1,6 +1,7 @@
 module std
 
 import std.alloc
+import std.collections
 
 // important: due to us not being able to guarantee that self contains a null terminator,
 // this method is forced to allocate a new buffer and copy the contents of self into it, appending a null terminator at the end
@@ -28,4 +29,35 @@ pub let (str).to_cstr(self, allocator: *mut dyn std.alloc.Allocator): *mut u8 {
   }
   buf[len(self)] = '\0'
   return buf
+}
+
+pub let (str).split_da(
+  self,
+  allocator: *mut dyn std.alloc.Allocator,
+  delimiter: str
+): (std.collections.DynamicArray(str), bool) {
+  let mut result = std.collections.DynamicArray(str).init(allocator)
+
+  let mut start: usz = 0
+  if len(delimiter) == 0 {
+    for start < len(self) {
+      if !result.append(self[start:start + 1]) {
+        return result, false
+      }
+      start += 1
+    }
+    return result, true
+  }
+
+  for true {
+    let index, found = self[start:].find(delimiter)
+    let end = if found { start + index } else { len(self) }
+    if !result.append(self[start:end]) {
+      return result, false
+    }
+    if !found { break }
+    start = end + len(delimiter)
+  }
+
+  return result, true
 }

@@ -71,6 +71,18 @@ pub let (str).contains(self, needle: str): bool {
   return found
 }
 
+pub let (str).split(self, delimiter: str): (str, str) {
+  let index, found = self.find(delimiter)
+  if !found { return self, "" }
+  return self[0:index], self[index + len(delimiter):]
+}
+
+pub let (str).rsplit(self, delimiter: str): (str, str) {
+  let index, found = self.rfind(delimiter)
+  if !found { return self, "" }
+  return self[0:index], self[index + len(delimiter):]
+}
+
 let is_ascii_whitespace(value: u8): bool = value == ' ' || value == '\t' || value == '\n' || value == '\r' || value == '\v' || value == '\f'
 
 pub let (str).trim_start(self): str {

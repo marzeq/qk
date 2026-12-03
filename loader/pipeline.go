@@ -35,11 +35,11 @@ func compileSelectedModules(mods map[string]*ModuleInfo, mainModule string, orde
 		return nil, errors
 	}
 	for {
+		PropagateSpecializationDemands(mods, order)
 		materialized := analyser.MaterializeSpecializationWrappers()
 		if len(analyser.Errors()) != 0 {
 			return nil, analyser.Errors()
 		}
-		PropagateSpecializationDemands(mods, order)
 		if !materialized {
 			break
 		}
