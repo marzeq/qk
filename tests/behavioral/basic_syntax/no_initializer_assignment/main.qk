@@ -1,0 +1,6 @@
+module main
+
+let main() {
+  let mut x: i32 = 1
+  x = ---
+}

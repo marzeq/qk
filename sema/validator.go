@@ -2399,7 +2399,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		}
 
 	case *parser.NoInitializerNode:
-		v.errorf(n, "'---' is only valid as a declaration initializer, a struct field initializer, or the final struct initializer entry")
+		v.errorf(n, "'---' cannot be used here")
 
 	case *parser.SizeOfNode:
 		if !n.CompileTime && !v.inCompileTimeContext() {

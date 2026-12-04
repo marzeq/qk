@@ -11,7 +11,8 @@
         "basic_syntax/global_self_initialization",
         "basic_syntax/global_indirect_initialization_cycle",
         "basic_syntax/global_function_initialization_cycle",
-        "basic_syntax/global_transitive_function_cycle"
+        "basic_syntax/global_transitive_function_cycle",
+        "basic_syntax/no_initializer_assignment"
       ]
     },
     {
