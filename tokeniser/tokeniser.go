@@ -248,6 +248,9 @@ func (t *Tokeniser) IgnoreMultilineComment() error {
 			start.EndLC, start.EndOffset = end.LC, end.Offset
 			return shared.NewError(start, "expected '*/' to end block comment")
 		}
+		if t.Peek() == '\n' {
+			t.AddToken(TokenNewline, t.GetLoc())
+		}
 		t.Inc()
 	}
 }

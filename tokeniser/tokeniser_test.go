@@ -44,6 +44,22 @@ func TestUnterminatedBlockComment(t *testing.T) {
 	}
 }
 
+func TestBlockCommentPreservesNewlineTokens(t *testing.T) {
+	const source = "/* first\nsecond\n*/"
+	tokens, err := NewTokeniser(source, "comment.qk").Tokenise()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tokens) != 3 || tokens[0].Type != TokenNewline || tokens[1].Type != TokenNewline || tokens[2].Type != TokenEof {
+		t.Fatalf("unexpected block comment tokens: %v", tokens)
+	}
+	for index, offset := range []int{8, 15} {
+		if tokens[index].Loc.Offset != offset || tokens[index].Loc.EndOffset != offset+1 {
+			t.Fatalf("newline %d span = %d:%d, want %d:%d", index, tokens[index].Loc.Offset, tokens[index].Loc.EndOffset, offset, offset+1)
+		}
+	}
+}
+
 func TestCharacterLiteralRequiresASCII(t *testing.T) {
 	for _, source := range []string{"'é'", "'€'"} {
 		_, err := NewTokeniser(source, "char.qk").Tokenise()

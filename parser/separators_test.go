@@ -45,3 +45,22 @@ func TestAggregateEntrySeparators(t *testing.T) {
 		})
 	}
 }
+
+func TestBlockCommentNewlineSeparatesStatements(t *testing.T) {
+	for _, test := range []struct {
+		source string
+		valid  bool
+	}{
+		{source: "let a: i32 = 1 /*\n*/ let b: i32 = 2", valid: true},
+		{source: "let a: i32 = 1 /* comment */ let b: i32 = 2", valid: false},
+	} {
+		tokens, err := tokeniser.NewTokeniser(test.source, "comment.qk").Tokenise()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = NewParser(tokens).Parse()
+		if (err == nil) != test.valid {
+			t.Fatalf("parse error = %v for %q, want valid = %v", err, test.source, test.valid)
+		}
+	}
+}
