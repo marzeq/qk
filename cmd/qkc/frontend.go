@@ -138,6 +138,15 @@ func runFrontend(
 		if graphModules[name] == nil {
 			return fmt.Errorf("package imports unknown package %q", name)
 		}
+		if args.checkNoStdlibSources && name != "core.build" {
+			selectedSources := make(map[string]string, len(origins[name]))
+			for _, origin := range origins[name] {
+				selectedSources[origin] = sources[origin]
+			}
+			if err := rejectNonCoreLibrarySources(selectedSources, libraryRoot); err != nil {
+				return err
+			}
+		}
 		visiting[name] = true
 		defer delete(visiting, name)
 		for _, imported := range graphModules[name].Imports {

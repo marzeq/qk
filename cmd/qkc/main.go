@@ -80,9 +80,6 @@ func main() {
 		args.mainModule, args.baseDir, args.file, searchPaths, args.sourceMounts, libraryRoot, !args.noStdlib,
 	)
 	check(err)
-	if args.noStdlib {
-		check(rejectNonCoreLibrarySources(compileTimeSources, libraryRoot))
-	}
 	phases.mark("discovery and parsing")
 	parsedSources := make(map[string]*parser.RootNode, len(compileTimeSources))
 	for _, pkg := range discovered {
@@ -105,6 +102,7 @@ func main() {
 	if args.outputType == OutputExecutable && discovered[0].Name != "main" {
 		fatal("cannot build executable from package %q: package must declare module main", discovered[0].Name)
 	}
+	args.checkNoStdlibSources = args.noStdlib
 	frontend, err := runFrontend(
 		args, comptimeConfig, compileTimeSources, sourcePackagePaths, trustedSources, importResolutions, parsedSources,
 	)

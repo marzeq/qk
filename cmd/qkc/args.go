@@ -99,6 +99,8 @@ type Args struct {
 	install      bool
 	cpuProfile   string
 	phaseTiming  bool
+
+	checkNoStdlibSources bool
 }
 
 func parseOptLevel(level string) (OptimisationLevel, error) {

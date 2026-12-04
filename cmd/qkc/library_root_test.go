@@ -53,6 +53,52 @@ func TestNoStdlibKeepsOnlyInstalledCore(t *testing.T) {
 	}
 }
 
+func TestNoStdlibChecksOnlySelectedConditionalImports(t *testing.T) {
+	libraryRoot, err := resolveLibraryRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name       string
+		condition  string
+		wantReject bool
+	}{
+		{name: "unselected", condition: "false"},
+		{name: "selected", condition: "true", wantReject: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			project := t.TempDir()
+			source := "module main\n$if " + test.condition + " { import std.io }\nlet main() {}\n"
+			if err := os.WriteFile(filepath.Join(project, "main.qk"), []byte(source), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			packages, sources, sourcePackages, trustedSources, resolutions, err := discoverSourcePackages(
+				".", project, "", []string{libraryRoot}, nil, libraryRoot, false,
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parsed := make(map[string]*parser.RootNode)
+			for _, pkg := range packages {
+				for origin, root := range pkg.Roots {
+					parsed[origin] = root
+				}
+			}
+			_, err = runFrontend(
+				&Args{mainModule: ".", noStdlib: true, checkNoStdlibSources: true, libraryPath: libraryRoot},
+				loader.StageConfig{}, sources, sourcePackages, trustedSources, resolutions, parsed,
+			)
+			if test.wantReject {
+				if err == nil || !strings.Contains(err.Error(), "-nostdlib cannot load") {
+					t.Fatalf("expected selected library import rejection, got %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestResolveLibraryRootForInstalledBinary(t *testing.T) {
 	prefix := t.TempDir()
 	libs := filepath.Join(prefix, "libs")
