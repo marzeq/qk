@@ -2,7 +2,7 @@
   "features": [
     {
       "name": "bindings and literals",
-      "positive": ["basic_syntax/values", "basic_syntax/global_acyclic_initialization"],
+      "positive": ["basic_syntax/values", "basic_syntax/global_acyclic_initialization", "basic_syntax/global_forward_initialization"],
       "negative": [
         "basic_syntax/immutable_assignment",
         "basic_syntax/overflow",

@@ -45,7 +45,7 @@ func compileSelectedModules(mods map[string]*ModuleInfo, mainModule string, orde
 		}
 	}
 	result := &CompiledModules{
-		IRModules:     GenerateIRModules(mods, mainModule, order, executable),
+		IRModules:     generateIRModules(mods, mainModule, order, analyser.GlobalInitializationDependencies(), executable),
 		Templates:     make(map[string][]ir.ParameterizedTemplate, len(order)),
 		MethodTargets: analyser.MethodTargets(),
 		Warnings:      warnings,
@@ -200,6 +200,10 @@ func runSemanticModuleBodies(mods map[string]*ModuleInfo, analyser *sema.Analyse
 }
 
 func GenerateIRModules(mods map[string]*ModuleInfo, mainModule string, order []string, skipUnreferenced ...bool) map[string]*ir.Module {
+	return generateIRModules(mods, mainModule, order, nil, skipUnreferenced...)
+}
+
+func generateIRModules(mods map[string]*ModuleInfo, mainModule string, order []string, dependencies map[*symbols.Symbol]map[*symbols.Symbol]parser.Node, skipUnreferenced ...bool) map[string]*ir.Module {
 	out := make(map[string]*ir.Module, len(order))
 
 	for _, name := range order {
@@ -212,8 +216,9 @@ func GenerateIRModules(mods map[string]*ModuleInfo, mainModule string, order []s
 		}
 		gen := &irgen.Generator{
 			ModuleName: name, MainModule: mainModule,
-			DependencyInitializers:    dependencyInitializers,
-			SkipUnreferencedFunctions: len(skipUnreferenced) != 0 && skipUnreferenced[0],
+			DependencyInitializers:     dependencyInitializers,
+			InitializationDependencies: dependencies,
+			SkipUnreferencedFunctions:  len(skipUnreferenced) != 0 && skipUnreferenced[0],
 		}
 		modIR := gen.Generate(info.Root)
 		deduplicateIRDeclarations(modIR)

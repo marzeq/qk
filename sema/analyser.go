@@ -44,11 +44,16 @@ type Analyser struct {
 	visitedFunctions              map[*parser.FunctionDefNode]bool
 	deferredStageSelector         func(*parser.FunctionDefNode, *parser.RootNode, map[string]types.Type) error
 	deferredTypeSelector          func(*parser.TypeAliasNode, *parser.RootNode, map[string]types.Type) (parser.TypeNode, error)
+	initializationDependencies    map[*symbols.Symbol]map[*symbols.Symbol]parser.Node
 }
 
 func (a *Analyser) SetStaging(staging bool) { a.staging = staging }
 
 func (a *Analyser) SetDemandLibraryBodies(enabled bool) { a.demandLibraryBodies = enabled }
+
+func (a *Analyser) GlobalInitializationDependencies() map[*symbols.Symbol]map[*symbols.Symbol]parser.Node {
+	return a.initializationDependencies
+}
 
 func (a *Analyser) SetDeferredStageSelector(selector func(*parser.FunctionDefNode, *parser.RootNode, map[string]types.Type) error) {
 	a.deferredStageSelector = selector

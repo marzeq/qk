@@ -5,6 +5,7 @@ import (
 	"hash/fnv"
 	"math/big"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -41,12 +42,13 @@ func (e *Env) Lookup(sym *symbols.Symbol) (ir.SlotID, bool) {
 }
 
 type Generator struct {
-	Module                    *ir.Module
-	ModuleName                string
-	MainModule                string
-	DependencyInitializers    []string
-	DemandedTraitSlots        map[string]map[int]bool
-	SkipUnreferencedFunctions bool
+	Module                     *ir.Module
+	ModuleName                 string
+	MainModule                 string
+	DependencyInitializers     []string
+	InitializationDependencies map[*symbols.Symbol]map[*symbols.Symbol]parser.Node
+	DemandedTraitSlots         map[string]map[int]bool
+	SkipUnreferencedFunctions  bool
 
 	currentFunction             *ir.Function
 	currentBlock                *ir.Block
@@ -72,8 +74,9 @@ type sourceOffsetIndex struct {
 }
 
 type dynamicGlobalInitializer struct {
-	name string
-	expr parser.ExpressionNode
+	name   string
+	symbol *symbols.Symbol
+	expr   parser.ExpressionNode
 }
 
 type loopTargets struct {
@@ -162,6 +165,7 @@ func (g *Generator) GenerateRoots(roots []*parser.RootNode) *ir.Module {
 	}
 
 	if len(g.dynamicGlobals) > 0 || len(g.DependencyInitializers) > 0 {
+		g.orderDynamicGlobals()
 		g.generateModuleInitializer()
 	}
 
@@ -207,8 +211,9 @@ func (g *Generator) generateGlobalDeclaration(node *parser.DeclarationNode) {
 	if !constant {
 		value = ir.ZeroConstOperand(node.Symbol.Type)
 		g.dynamicGlobals = append(g.dynamicGlobals, dynamicGlobalInitializer{
-			name: name,
-			expr: node.Value,
+			name:   name,
+			symbol: node.Symbol,
+			expr:   node.Value,
 		})
 	}
 	g.Module.AddGlobal(ir.Global{
@@ -383,6 +388,55 @@ func (g *Generator) tryGenerateGlobalInitializer(expr parser.ExpressionNode) (ir
 	default:
 		return ir.Operand{}, false
 	}
+}
+
+func (g *Generator) orderDynamicGlobals() {
+	if len(g.dynamicGlobals) < 2 || len(g.InitializationDependencies) == 0 {
+		return
+	}
+	bySymbol := make(map[*symbols.Symbol]int, len(g.dynamicGlobals))
+	for i, global := range g.dynamicGlobals {
+		bySymbol[global.symbol] = i
+	}
+	ordered := make([]dynamicGlobalInitializer, 0, len(g.dynamicGlobals))
+	state := make(map[*symbols.Symbol]uint8, len(g.dynamicGlobals))
+	var visit func(*symbols.Symbol)
+	visit = func(symbol *symbols.Symbol) {
+		if state[symbol] == 2 {
+			return
+		}
+		if state[symbol] == 1 {
+			panic("global initialization cycle reached IR generation")
+		}
+		state[symbol] = 1
+		dependencies := make(map[*symbols.Symbol]bool)
+		var collect func(*symbols.Symbol, map[*symbols.Symbol]bool)
+		collect = func(owner *symbols.Symbol, seenFunctions map[*symbols.Symbol]bool) {
+			for target := range g.InitializationDependencies[owner] {
+				if _, ok := bySymbol[target]; ok {
+					dependencies[target] = true
+				} else if target.Kind == symbols.SymbolKindFunction && !seenFunctions[target] {
+					seenFunctions[target] = true
+					collect(target, seenFunctions)
+				}
+			}
+		}
+		collect(symbol, make(map[*symbols.Symbol]bool))
+		indices := make([]int, 0, len(dependencies))
+		for dependency := range dependencies {
+			indices = append(indices, bySymbol[dependency])
+		}
+		sort.Ints(indices)
+		for _, index := range indices {
+			visit(g.dynamicGlobals[index].symbol)
+		}
+		state[symbol] = 2
+		ordered = append(ordered, g.dynamicGlobals[bySymbol[symbol]])
+	}
+	for _, global := range g.dynamicGlobals {
+		visit(global.symbol)
+	}
+	g.dynamicGlobals = ordered
 }
 
 func (g *Generator) generateModuleInitializer() {

@@ -89,6 +89,7 @@ func (v *Validator) recordInitializationDependency(target *symbols.Symbol, at pa
 // ValidateGlobalInitializationCycles runs after all modules have been validated,
 // so references to globals in other modules are known as well.
 func (v *Validator) ValidateGlobalInitializationCycles() {
+	v.analyser.initializationDependencies = v.initializationDependencies
 	type reference struct {
 		from, to *symbols.Symbol
 		at       parser.Node

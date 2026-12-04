@@ -1,0 +1,14 @@
+module main
+
+let make(): i32 = 5
+let first: i32 = second + 1
+let second: i32 = make()
+
+let read_fourth(): i32 = relay()
+let relay(): i32 = fourth
+let third: i32 = read_fourth() + 1
+let fourth: i32 = make()
+
+let main() {
+  assert(first == 6 && third == 6)
+}
