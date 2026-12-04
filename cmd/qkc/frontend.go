@@ -107,13 +107,11 @@ func runFrontend(
 		return nil, err
 	}
 	phases.mark("frontend graph")
-	order, err := loader.ModuleDependencyOrder(graphModules, args.mainModule)
-	if err != nil {
+	if _, err := loader.ModuleDependencyOrder(graphModules, args.mainModule); err != nil {
 		return nil, err
 	}
 	result := &frontendResult{
 		modules: make(map[string]*loader.ModuleInfo),
-		order:   order,
 	}
 	var sourceOrder []string
 	stageModules := make(map[string]*loader.ModuleInfo)
@@ -126,7 +124,27 @@ func runFrontend(
 			TrustedStandardLibrary: current != nil && current.TrustedStandardLibrary,
 		}
 	})
-	for _, name := range order {
+	// Unconditional dependencies provide the staging environment. Imports from
+	// selected $if branches enter the order only after selection.
+	visiting := make(map[string]bool)
+	var stageModule func(string) error
+	stageModule = func(name string) error {
+		if result.modules[name] != nil {
+			return nil
+		}
+		if visiting[name] {
+			return fmt.Errorf("circular import detected at %q", name)
+		}
+		if graphModules[name] == nil {
+			return fmt.Errorf("package imports unknown package %q", name)
+		}
+		visiting[name] = true
+		defer delete(visiting, name)
+		for _, imported := range graphModules[name].Imports {
+			if err := stageModule(imported); err != nil {
+				return err
+			}
+		}
 		partials := make([]*loader.PartialModuleInfo, 0, len(origins[name]))
 		roots := make([]*parser.RootNode, 0, len(origins[name]))
 		for _, origin := range origins[name] {
@@ -139,13 +157,13 @@ func runFrontend(
 			TrustedStandardLibrary: len(origins[name]) != 0 && trustedSources[origins[name][0]],
 		}
 		if err := loader.SelectCompileTimeRootsWithEnvironment(roots, name, config, environment); err != nil {
-			return nil, err
+			return err
 		}
 		for index, root := range roots {
 			origin := origins[name][index]
 			partial, err := loader.CollectModuleInfo(root, trustedSources[origin])
 			if err != nil {
-				return nil, err
+				return err
 			}
 			partial.Path = name
 			partials = append(partials, partial)
@@ -153,11 +171,19 @@ func runFrontend(
 		}
 		built, err := loader.BuildModules(partials)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		info := built[name]
 		if info == nil {
-			return nil, fmt.Errorf("module %q has no source", name)
+			return fmt.Errorf("module %q has no source", name)
+		}
+		for _, imported := range info.Imports {
+			if graphModules[imported] == nil {
+				return fmt.Errorf("package %q imports unknown package %q", name, imported)
+			}
+			if err := stageModule(imported); err != nil {
+				return err
+			}
 		}
 		if !args.noStdlib && name != builtinModule && !strings.HasPrefix(name, "core.") && name != "std" && !strings.HasPrefix(name, "std.") && !containsString(info.Imports, "std") {
 			info.Imports = append(info.Imports, "std")
@@ -173,7 +199,12 @@ func runFrontend(
 		}
 		result.modules[name] = info
 		sourceOrder = append(sourceOrder, name)
+		return nil
 	}
+	if err := stageModule(args.mainModule); err != nil {
+		return nil, err
+	}
+	result.order = sourceOrder
 	phases.mark("staging and merge")
 	if args.phaseTiming {
 		libraryBodies, otherBodies := 0, 0
@@ -298,12 +329,19 @@ func sourceModuleGraph(sources, sourcePackages map[string]string, trustedSources
 		} else if module.TrustedStandardLibrary != trustedSources[origin] {
 			return nil, nil, nil, fmt.Errorf("module %q mixes trusted and untrusted sources", name)
 		}
-		for _, imported := range header.Imports {
-			if resolved := importResolutions[name][imported]; resolved != "" {
-				imported = resolved
+		// Conditional imports cannot constrain the initial dependency graph.
+		for _, node := range root.Body {
+			importedNode, ok := node.(*parser.ImportNode)
+			if !ok {
+				continue
 			}
-			if !containsString(module.Imports, imported) {
-				module.Imports = append(module.Imports, imported)
+			for _, imported := range importedNode.Modules {
+				if resolved := importResolutions[name][imported]; resolved != "" {
+					imported = resolved
+				}
+				if !containsString(module.Imports, imported) {
+					module.Imports = append(module.Imports, imported)
+				}
 			}
 		}
 		origins[name] = append(origins[name], origin)

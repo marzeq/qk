@@ -41,6 +41,89 @@ let main() {}
 	}
 }
 
+func TestUnselectedConditionalImportDoesNotNeedToResolve(t *testing.T) {
+	const path = "unselected_import.qk"
+	const source = `module main
+$if false {
+  import missing
+  let broken: i32 = "a"
+}
+let main() {}
+`
+	_, err := runFrontend(
+		&Args{mainModule: ".", noStdlib: true}, loader.StageConfig{},
+		map[string]string{path: source}, map[string]string{path: "."},
+		map[string]bool{path: false}, map[string]map[string]string{".": {}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSelectedConditionalImportMustResolve(t *testing.T) {
+	const path = "selected_import.qk"
+	const source = "module main\n$if true { import missing }\nlet main() {}\n"
+	_, err := runFrontend(
+		&Args{mainModule: ".", noStdlib: true}, loader.StageConfig{},
+		map[string]string{path: source}, map[string]string{path: "."},
+		map[string]bool{path: false}, map[string]map[string]string{".": {}},
+	)
+	if err == nil || !strings.Contains(err.Error(), "unknown package \"missing\"") {
+		t.Fatalf("expected selected import error, got %v", err)
+	}
+}
+
+func TestUnselectedConditionalDependencyIsNotCompiled(t *testing.T) {
+	const mainPath = "conditional_dependency.qk"
+	const badPath = "bad_dependency.qk"
+	const mainSource = `module main
+$if false { import bad }
+let main() {}
+`
+	const badSource = `module bad
+import main
+let broken: i32 = "a"
+`
+	frontend, err := runFrontend(
+		&Args{mainModule: ".", noStdlib: true}, loader.StageConfig{},
+		map[string]string{mainPath: mainSource, badPath: badSource},
+		map[string]string{mainPath: ".", badPath: "bad"},
+		map[string]bool{mainPath: false, badPath: false},
+		map[string]map[string]string{".": {}, "bad": {}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if frontend.modules["bad"] != nil {
+		t.Fatal("inactive conditional dependency was compiled")
+	}
+}
+
+func TestSelectedConditionalDependencyIsCompiled(t *testing.T) {
+	const mainPath = "selected_dependency.qk"
+	const dependencyPath = "dependency.qk"
+	const mainSource = `module main
+$if true { import dependency }
+let main() { _ = dependency.value }
+`
+	const dependencySource = `module dependency
+pub let value: i32 = 7
+`
+	frontend, err := runFrontend(
+		&Args{mainModule: ".", noStdlib: true}, loader.StageConfig{},
+		map[string]string{mainPath: mainSource, dependencyPath: dependencySource},
+		map[string]string{mainPath: ".", dependencyPath: "dependency"},
+		map[string]bool{mainPath: false, dependencyPath: false},
+		map[string]map[string]string{".": {}, "dependency": {}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if frontend.modules["dependency"] == nil {
+		t.Fatal("selected conditional dependency was not compiled")
+	}
+}
+
 func TestSelectedWhenGlobalUsesConstantInitializer(t *testing.T) {
 	const path = "selected_global.qk"
 	const source = `module main
