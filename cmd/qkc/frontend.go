@@ -154,6 +154,9 @@ func runFrontend(
 		visiting[name] = true
 		defer delete(visiting, name)
 		for _, imported := range graphModules[name].Imports {
+			if graphModules[imported] == nil {
+				return fmt.Errorf("package %q imports unknown package %q", name, imported)
+			}
 			if err := stageModule(imported); err != nil {
 				return err
 			}

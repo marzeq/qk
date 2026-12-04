@@ -1244,11 +1244,11 @@ expressionStatement:
 		assignees := []ExpressionNode{expr}
 		for p.Match(tokeniser.TokenComma) {
 			p.Inc()
-			ident, err := p.ParseIdent()
+			target, err := p.ParseExpression()
 			if err != nil {
 				return nil, false, err
 			}
-			assignees = append(assignees, ident)
+			assignees = append(assignees, target)
 		}
 		if !p.Expect(tokeniser.TokenEquals) {
 			return nil, false, shared.NewError(p.PrevLoc(), "expected '=' after assignment targets")
