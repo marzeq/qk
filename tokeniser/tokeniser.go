@@ -670,6 +670,11 @@ func (t *Tokeniser) Tokenise() ([]Token, error) {
 			if t.Consume() != '\'' {
 				return nil, shared.NewError(loc, "expected ' to end character literal")
 			}
+			if len(ch) != 1 || ch[0] > 0x7f {
+				end := t.GetLoc()
+				loc.EndLC, loc.EndOffset = end.LC, end.Offset
+				return nil, shared.NewError(loc, "character literal must be ASCII")
+			}
 			t.AddToken(TokenChar, loc, ch)
 			continue
 		}
