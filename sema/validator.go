@@ -425,6 +425,12 @@ func (v *Validator) finaliseDeclaration(n *parser.DeclarationNode) {
 		if declared == nil {
 			declared = v.analyser.resolveTypeNode(n.TypeNode)
 		}
+		if !types.HasError(declared) && hasVoidValue(declared) {
+			v.errorf(n, "declaration cannot have type void")
+			noInit.SetType(types.ErrorType{})
+			n.Symbol.Type = types.ErrorType{}
+			return
+		}
 		noInit.SetType(declared)
 		n.Symbol.Type = declared
 		return

@@ -1,0 +1,1 @@
+.*declaration cannot have type void.*

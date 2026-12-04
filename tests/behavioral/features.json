@@ -6,7 +6,8 @@
       "negative": [
         "basic_syntax/immutable_assignment",
         "basic_syntax/overflow",
-        "basic_syntax/malformed_literal"
+        "basic_syntax/malformed_literal",
+        "basic_syntax/void_no_initializer"
       ]
     },
     {
