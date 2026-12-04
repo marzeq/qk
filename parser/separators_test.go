@@ -25,6 +25,12 @@ func TestAggregateEntrySeparators(t *testing.T) {
 		{"record literal mixed", "let x = .{ a = 1,\n b = 2\n c = 3 }", false},
 		{"flags literal newline", "let x = T.{ .A\n .B }", true},
 		{"flags literal mixed", "let x = T.{ .A,\n .B\n .C }", false},
+		{"slice empty", "let main() { let x = [] }", true},
+		{"slice comma", "let main() { let x = [1,\n 2,\n 3] }", true},
+		{"slice trailing comma", "let main() { let x = [1,\n 2,\n] }", true},
+		{"slice repeated", "let main() { let x = [1; 3] }", true},
+		{"slice newline", "let main() { let x = [1\n 2] }", false},
+		{"slice mixed", "let main() { let x = [1,\n 2\n 3] }", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

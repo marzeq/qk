@@ -1491,10 +1491,15 @@ func (p *Parser) ParseSliceLiteral() (*SliceLiteralNode, error) {
 			}, nil
 		}
 		elements = append(elements, elem)
-		if !p.Match(tokeniser.TokenComma, tokeniser.TokenNewline) {
+		for p.Match(tokeniser.TokenNewline) {
+			p.Inc()
+		}
+		if p.Match(tokeniser.TokenCloseSquare) {
 			break
 		}
-		p.Inc()
+		if !p.Expect(tokeniser.TokenComma) {
+			return nil, shared.NewError(p.CurrLoc(), "expected ',' between slice literal elements")
+		}
 		for p.Match(tokeniser.TokenNewline) {
 			p.Inc()
 		}
