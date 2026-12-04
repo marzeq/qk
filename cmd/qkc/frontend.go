@@ -50,19 +50,6 @@ func runFrontend(
 	if err != nil {
 		return nil, fmt.Errorf("loading compiler core library: %w", err)
 	}
-	for origin, module := range sourcePackages {
-		if module != "core" && !strings.HasPrefix(module, "core.") {
-			continue
-		}
-		absolute, err := filepath.Abs(origin)
-		if err != nil {
-			return nil, err
-		}
-		resolved, err := filepath.EvalSymlinks(absolute)
-		if err != nil || !pathWithin(resolved, coreRoot) {
-			return nil, fmt.Errorf("module %q is reserved for compiler core source", module)
-		}
-	}
 	for _, module := range []struct{ name, dir string }{
 		{builtinModule, filepath.Join(libraryRoot, "core")},
 		{"core.types", filepath.Join(libraryRoot, "core", "types")},
@@ -107,9 +94,6 @@ func runFrontend(
 		return nil, err
 	}
 	phases.mark("frontend graph")
-	if _, err := loader.ModuleDependencyOrder(graphModules, args.mainModule); err != nil {
-		return nil, err
-	}
 	result := &frontendResult{
 		modules: make(map[string]*loader.ModuleInfo),
 	}
@@ -137,6 +121,26 @@ func runFrontend(
 		}
 		if graphModules[name] == nil {
 			return fmt.Errorf("package imports unknown package %q", name)
+		}
+		for _, origin := range origins[name] {
+			declared := sourceHeader(parsed[origin]).Module
+			if !isCoreModule(name) && !isCoreModule(declared) {
+				continue
+			}
+			if origin == coreBuildOrigin {
+				continue
+			}
+			absolute, err := filepath.Abs(origin)
+			if err != nil {
+				return err
+			}
+			resolved, err := filepath.EvalSymlinks(absolute)
+			if err != nil || !pathWithin(resolved, coreRoot) {
+				if isCoreModule(declared) {
+					return fmt.Errorf("module %q is reserved for compiler core source", declared)
+				}
+				return fmt.Errorf("module %q is reserved for compiler core source", name)
+			}
 		}
 		if args.checkNoStdlibSources && name != "core.build" {
 			selectedSources := make(map[string]string, len(origins[name]))
@@ -359,7 +363,7 @@ func sourceModuleGraph(sources, sourcePackages map[string]string, trustedSources
 		if name != builtinModule && !containsString(module.Imports, builtinModule) {
 			module.Imports = append(module.Imports, builtinModule)
 		}
-		if !noStdlib && name != builtinModule && !strings.HasPrefix(name, "core.") && !isStdModule(name) && !isStdModule(module.Name) && !containsString(module.Imports, "std") {
+		if !noStdlib && !isCoreModule(name) && !isCoreModule(module.Name) && !isStdModule(name) && !isStdModule(module.Name) && !containsString(module.Imports, "std") {
 			module.Imports = append(module.Imports, "std")
 		}
 	}
@@ -422,4 +426,8 @@ func containsString(values []string, target string) bool {
 
 func isStdModule(name string) bool {
 	return name == "std" || strings.HasPrefix(name, "std.")
+}
+
+func isCoreModule(name string) bool {
+	return name == "core" || strings.HasPrefix(name, "core.")
 }

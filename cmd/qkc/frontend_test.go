@@ -61,6 +61,25 @@ func TestUserStdModuleReportsReservedName(t *testing.T) {
 	}
 }
 
+func TestUserCoreModuleReportsReservedName(t *testing.T) {
+	for _, module := range []string{"core", "core.user"} {
+		for _, noStdlib := range []bool{false, true} {
+			t.Run(module+"/nostdlib="+strconv.FormatBool(noStdlib), func(t *testing.T) {
+				const path = "user_core.qk"
+				source := "module " + module + "\npub let answer(): i32 = 1\n"
+				_, err := runFrontend(
+					&Args{mainModule: ".", noStdlib: noStdlib}, loader.StageConfig{},
+					map[string]string{path: source}, map[string]string{path: "."},
+					map[string]bool{path: false}, map[string]map[string]string{".": {}},
+				)
+				if err == nil || !strings.Contains(err.Error(), "module \""+module+"\" is reserved for compiler core source") {
+					t.Fatalf("expected reserved core module error, got %v", err)
+				}
+			})
+		}
+	}
+}
+
 func TestUnselectedConditionalImportDoesNotNeedToResolve(t *testing.T) {
 	const path = "unselected_import.qk"
 	const source = `module main
