@@ -23,6 +23,27 @@ func TestLineCommentAtEOF(t *testing.T) {
 	}
 }
 
+func TestUnterminatedBlockComment(t *testing.T) {
+	for _, source := range []string{
+		"/*",
+		"module main\nlet main() {} /* unterminated",
+		"/* spans\nlines",
+	} {
+		_, err := NewTokeniser(source, "comment.qk").Tokenise()
+		if err == nil || !strings.Contains(err.Error(), "expected '*/' to end block comment") {
+			t.Fatalf("expected unterminated block comment error for %q, got %v", source, err)
+		}
+	}
+
+	tokens, err := NewTokeniser("/* closed */", "comment.qk").Tokenise()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tokens) != 1 || tokens[0].Type != TokenEof {
+		t.Fatalf("unexpected tokens after closed block comment: %v", tokens)
+	}
+}
+
 func TestCharacterLiteralRequiresASCII(t *testing.T) {
 	for _, source := range []string{"'é'", "'€'"} {
 		_, err := NewTokeniser(source, "char.qk").Tokenise()

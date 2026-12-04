@@ -234,16 +234,19 @@ func (t *Tokeniser) IgnoreComment() {
 	}
 }
 
-func (t *Tokeniser) IgnoreMultilineComment() {
+func (t *Tokeniser) IgnoreMultilineComment() error {
+	start := t.GetLoc()
 	t.Inc().Inc()
 
 	for {
 		if t.Peek() == '*' && t.Next() == '/' {
 			t.Inc().Inc()
-			return
+			return nil
 		}
 		if t.Peek() == 0 {
-			return
+			end := t.GetLoc()
+			start.EndLC, start.EndOffset = end.LC, end.Offset
+			return shared.NewError(start, "expected '*/' to end block comment")
 		}
 		t.Inc()
 	}
@@ -571,7 +574,9 @@ func (t *Tokeniser) Tokenise() ([]Token, error) {
 			if t.Next() == '/' {
 				t.IgnoreComment()
 			} else if t.Next() == '*' {
-				t.IgnoreMultilineComment()
+				if err := t.IgnoreMultilineComment(); err != nil {
+					return nil, err
+				}
 			} else if t.Next() == '=' {
 				t.AddToken(TokenDivBy, t.GetLoc())
 				t.Inc().Inc()
