@@ -23,6 +23,8 @@ type Validator struct {
 	errors                        []error
 	warnings                      []error
 	validatingTemplate            bool
+	globalDeclarations            map[*symbols.Symbol]bool
+	initializingGlobal            *symbols.Symbol
 }
 
 func (a *Analyser) NewValidator() *Validator {
@@ -47,6 +49,14 @@ func (v *Validator) warnIfUnused(symbol *symbols.Symbol, loc shared.Location, wa
 func (v *Validator) ValidateModule(root *parser.RootNode) {
 	v.validatingTemplate = false
 	v.analyser.selectModule(v.analyser.modulePaths[root])
+	if v.globalDeclarations == nil {
+		v.globalDeclarations = make(map[*symbols.Symbol]bool)
+	}
+	for _, node := range root.Body {
+		if declaration, ok := node.(*parser.DeclarationNode); ok && declaration.Symbol != nil {
+			v.globalDeclarations[declaration.Symbol] = true
+		}
+	}
 	v.validateNode(root)
 }
 
@@ -284,7 +294,12 @@ func (v *Validator) validateNode(node parser.Node) {
 			break
 		}
 		v.validateAttributes(n, n.Attributes, "declaration", attributes.AttributeTypeForeign)
+		previousGlobal := v.initializingGlobal
+		if v.globalDeclarations[n.Symbol] {
+			v.initializingGlobal = n.Symbol
+		}
 		v.finaliseDeclaration(n)
+		v.initializingGlobal = previousGlobal
 		if n.Symbol.Type != nil && !types.HasError(n.Symbol.Type) && !types.IsComplete(n.Symbol.Type) {
 			v.errorf(n, "cannot declare a value of incomplete type %v", n.Symbol.Type)
 		}
@@ -2292,6 +2307,9 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		// nothing to validate
 
 	case *parser.IdentifierNode:
+		if v.initializingGlobal != nil && n.Symbol == v.initializingGlobal {
+			v.errorf(n, "global initialization cycle: %q reads itself", n.Name)
+		}
 		// Untyped compile-time integers remain untyped until a surrounding
 		// ordinary expression supplies a concrete type.
 		if n.Symbol != nil && !n.Symbol.InlineComptime && n.Symbol.Type != nil {

@@ -7,7 +7,8 @@
         "basic_syntax/immutable_assignment",
         "basic_syntax/overflow",
         "basic_syntax/malformed_literal",
-        "basic_syntax/void_no_initializer"
+        "basic_syntax/void_no_initializer",
+        "basic_syntax/global_self_initialization"
       ]
     },
     {

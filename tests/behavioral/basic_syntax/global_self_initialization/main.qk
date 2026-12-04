@@ -1,0 +1,7 @@
+module main
+
+let value: i32 = value + 1
+
+let main() {
+  assert(value == 1)
+}
