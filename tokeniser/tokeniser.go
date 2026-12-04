@@ -208,7 +208,7 @@ func (t *Tokeniser) ReadString() (string, error) {
 	}
 	t.Inc()
 
-	for t.Peek() != '"' && t.Peek() != '\n' {
+	for t.Peek() != '"' && t.Peek() != '\n' && t.Peek() != 0 {
 		ch, err := t.HanldeEscape()
 		if err != nil {
 			return "", err

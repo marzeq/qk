@@ -41,3 +41,17 @@ func TestCharacterLiteralRequiresASCII(t *testing.T) {
 		}
 	}
 }
+
+func TestUnterminatedStringAtEOF(t *testing.T) {
+	for _, source := range []string{
+		"\"unterminated",
+		"c\"unterminated",
+		"\"unterminated\n",
+		"c\"unterminated\n",
+	} {
+		_, err := NewTokeniser(source, "string.qk").Tokenise()
+		if err == nil || !strings.Contains(err.Error(), "expected '\"' to end a string") {
+			t.Fatalf("expected missing closing quote for %q, got %v", source, err)
+		}
+	}
+}
