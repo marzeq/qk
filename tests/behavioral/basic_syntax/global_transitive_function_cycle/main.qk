@@ -1,0 +1,7 @@
+module main
+
+let read_value(): i32 = relay()
+let relay(): i32 = value
+let value: i32 = read_value() + 1
+
+let main() {}

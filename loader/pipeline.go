@@ -161,7 +161,6 @@ func runSemanticModuleBodies(mods map[string]*ModuleInfo, analyser *sema.Analyse
 	for _, name := range order {
 		validator.ValidateModule(mods[name].Root)
 	}
-	validator.ValidateGlobalInitializationCycles()
 	if len(validator.Errors()) == 0 {
 		for {
 			newFunctions := analyser.VisitReferencedLibraryBodies(roots...)
@@ -188,6 +187,7 @@ func runSemanticModuleBodies(mods map[string]*ModuleInfo, analyser *sema.Analyse
 			}
 		}
 	}
+	validator.ValidateGlobalInitializationCycles()
 	if len(phaseMark) != 0 {
 		phaseMark[0]("body validation")
 	}

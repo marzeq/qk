@@ -26,7 +26,7 @@ type Validator struct {
 	validatingTemplate            bool
 	globalDeclarations            map[*symbols.Symbol]bool
 	initializingGlobal            *symbols.Symbol
-	globalReferences              map[*symbols.Symbol]map[*symbols.Symbol]parser.Node
+	initializationDependencies    map[*symbols.Symbol]map[*symbols.Symbol]parser.Node
 }
 
 func (a *Analyser) NewValidator() *Validator {
@@ -62,21 +62,28 @@ func (v *Validator) ValidateModule(root *parser.RootNode) {
 	v.validateNode(root)
 }
 
-func (v *Validator) recordGlobalReference(target *symbols.Symbol, at parser.Node) {
-	if v.initializingGlobal == nil || v.currentFunction != nil || target == nil {
+func (v *Validator) recordInitializationDependency(target *symbols.Symbol, at parser.Node) {
+	if target == nil {
 		return
 	}
-	if target == v.initializingGlobal {
+	owner := v.currentFunction
+	if owner == nil {
+		owner = v.initializingGlobal
+	}
+	if owner == nil {
+		return
+	}
+	if owner == v.initializingGlobal && target == owner {
 		v.errorf(at, "global initialization cycle: %q reads itself", target.Name)
 		return
 	}
-	if v.globalReferences == nil {
-		v.globalReferences = make(map[*symbols.Symbol]map[*symbols.Symbol]parser.Node)
+	if v.initializationDependencies == nil {
+		v.initializationDependencies = make(map[*symbols.Symbol]map[*symbols.Symbol]parser.Node)
 	}
-	if v.globalReferences[v.initializingGlobal] == nil {
-		v.globalReferences[v.initializingGlobal] = make(map[*symbols.Symbol]parser.Node)
+	if v.initializationDependencies[owner] == nil {
+		v.initializationDependencies[owner] = make(map[*symbols.Symbol]parser.Node)
 	}
-	v.globalReferences[v.initializingGlobal][target] = at
+	v.initializationDependencies[owner][target] = at
 }
 
 // ValidateGlobalInitializationCycles runs after all modules have been validated,
@@ -87,11 +94,12 @@ func (v *Validator) ValidateGlobalInitializationCycles() {
 		at       parser.Node
 	}
 	var references []reference
-	for from, targets := range v.globalReferences {
+	for from, targets := range v.initializationDependencies {
+		if !v.globalDeclarations[from] {
+			continue
+		}
 		for to, at := range targets {
-			if v.globalDeclarations[to] {
-				references = append(references, reference{from: from, to: to, at: at})
-			}
+			references = append(references, reference{from: from, to: to, at: at})
 		}
 	}
 	sort.Slice(references, func(i, j int) bool {
@@ -103,7 +111,7 @@ func (v *Validator) ValidateGlobalInitializationCycles() {
 	})
 	for _, ref := range references {
 		if v.globalInitializationDependsOn(ref.to, ref.from, make(map[*symbols.Symbol]bool)) {
-			v.errorf(ref.at, "global initialization cycle: %q reads %q, which depends on %q", ref.from.Name, ref.to.Name, ref.from.Name)
+			v.errorf(ref.at, "global initialization cycle: %q depends on %q, which depends on %q", ref.from.Name, ref.to.Name, ref.from.Name)
 		}
 	}
 }
@@ -116,8 +124,9 @@ func (v *Validator) globalInitializationDependsOn(from, target *symbols.Symbol, 
 		return false
 	}
 	seen[from] = true
-	for next := range v.globalReferences[from] {
-		if v.globalDeclarations[next] && v.globalInitializationDependsOn(next, target, seen) {
+	for next := range v.initializationDependencies[from] {
+		if (v.globalDeclarations[next] || next.Kind == symbols.SymbolKindFunction) &&
+			v.globalInitializationDependsOn(next, target, seen) {
 			return true
 		}
 	}
@@ -1546,6 +1555,9 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		if !v.completeParameterizedCall(n, nil) {
 			return
 		}
+		if n.Symbol != nil && n.Symbol.Kind == symbols.SymbolKindFunction {
+			v.recordInitializationDependency(n.Symbol, n)
+		}
 		if n.Symbol != nil && n.Symbol.CompileTimeOnly && !v.inCompileTimeContext() {
 			v.errorf(n, "function %q can only be called in a compile-time context; prefix the call with '$'", diagnosticFunctionName(n.Symbol))
 			return
@@ -2198,7 +2210,9 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 			return
 		}
 		if n.ResolvedIdentifier != nil {
-			v.recordGlobalReference(n.ResolvedIdentifier.Symbol, n)
+			if symbol := n.ResolvedIdentifier.Symbol; symbol != nil && symbol.Kind == symbols.SymbolKindVariable {
+				v.recordInitializationDependency(symbol, n)
+			}
 		}
 		if n.ResolvedIdentifier != nil && n.ResolvedIdentifier.Symbol != nil &&
 			n.ResolvedIdentifier.Symbol.Kind == symbols.SymbolKindVariable &&
@@ -2374,7 +2388,9 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		// nothing to validate
 
 	case *parser.IdentifierNode:
-		v.recordGlobalReference(n.Symbol, n)
+		if n.Symbol != nil && n.Symbol.Kind == symbols.SymbolKindVariable {
+			v.recordInitializationDependency(n.Symbol, n)
+		}
 		// Untyped compile-time integers remain untyped until a surrounding
 		// ordinary expression supplies a concrete type.
 		if n.Symbol != nil && !n.Symbol.InlineComptime && n.Symbol.Type != nil {

@@ -2,7 +2,9 @@ module main
 
 let second: i32 = 1
 let first: i32 = second + 1
+let read_second(): i32 = second
+let via_function: i32 = read_second() + 1
 
 let main() {
-  assert(first == 2)
+  assert(first == 2 && via_function == 2)
 }
