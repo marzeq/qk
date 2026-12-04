@@ -42,6 +42,24 @@ func TestCharacterLiteralRequiresASCII(t *testing.T) {
 	}
 }
 
+func TestEscapedApostrophe(t *testing.T) {
+	for _, test := range []struct {
+		source string
+		kind   TokenKind
+	}{
+		{source: "'\\''", kind: TokenChar},
+		{source: "\"\\'\"", kind: TokenString},
+	} {
+		tokens, err := NewTokeniser(test.source, "apostrophe.qk").Tokenise()
+		if err != nil {
+			t.Fatalf("tokenising %q: %v", test.source, err)
+		}
+		if len(tokens) != 2 || tokens[0].Type != test.kind || tokens[0].Value != "'" || tokens[1].Type != TokenEof {
+			t.Fatalf("unexpected tokens for %q: %v", test.source, tokens)
+		}
+	}
+}
+
 func TestUnterminatedStringAtEOF(t *testing.T) {
 	for _, source := range []string{
 		"\"unterminated",

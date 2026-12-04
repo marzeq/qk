@@ -178,6 +178,8 @@ func (t *Tokeniser) HanldeEscape() (string, error) {
 			return "\\", nil
 		case '"':
 			return "\"", nil
+		case '\'':
+			return "'", nil
 		case 'n':
 			return "\n", nil
 		case 'r':
