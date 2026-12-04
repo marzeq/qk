@@ -1,0 +1,12 @@
+module main
+
+let pair(): (i32, i32) {
+  return 7, 11
+}
+
+let main() {
+  let mut first: i32 = 0
+  let mut values: [2]i32 = [0, 0]
+  first, values[0] = pair()
+  assert(first == 7 && values[0] == 11, "multi assignment places")
+}

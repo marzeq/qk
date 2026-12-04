@@ -21,7 +21,7 @@
     },
     {
       "name": "functions",
-      "positive": ["functions/calls"],
+      "positive": ["functions/calls", "functions/multi_assignment_places"],
       "negative": ["diagnostics/type_not_callable", "diagnostics/non_function_pointer_call"]
     },
     {

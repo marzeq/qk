@@ -502,6 +502,10 @@ func (v *Validator) validateAssignment(n *parser.AssignmentNode) {
 			if !v.validateLValue(target) {
 				continue
 			}
+			v.validateExpr(target)
+			if types.HasError(target.GetType()) {
+				continue
+			}
 			if !result.Types[i].CanCoerceTo(target.GetType()) {
 				v.errorf(target, "cannot assign %v to %v", result.Types[i], target.GetType())
 			}
