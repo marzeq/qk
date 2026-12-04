@@ -161,6 +161,7 @@ func runSemanticModuleBodies(mods map[string]*ModuleInfo, analyser *sema.Analyse
 	for _, name := range order {
 		validator.ValidateModule(mods[name].Root)
 	}
+	validator.ValidateGlobalInitializationCycles()
 	if len(validator.Errors()) == 0 {
 		for {
 			newFunctions := analyser.VisitReferencedLibraryBodies(roots...)

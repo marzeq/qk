@@ -1,0 +1,8 @@
+module main
+
+let second: i32 = 1
+let first: i32 = second + 1
+
+let main() {
+  assert(first == 2)
+}

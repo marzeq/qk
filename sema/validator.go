@@ -3,6 +3,7 @@ package sema
 import (
 	"fmt"
 	"math/big"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -25,6 +26,7 @@ type Validator struct {
 	validatingTemplate            bool
 	globalDeclarations            map[*symbols.Symbol]bool
 	initializingGlobal            *symbols.Symbol
+	globalReferences              map[*symbols.Symbol]map[*symbols.Symbol]parser.Node
 }
 
 func (a *Analyser) NewValidator() *Validator {
@@ -58,6 +60,68 @@ func (v *Validator) ValidateModule(root *parser.RootNode) {
 		}
 	}
 	v.validateNode(root)
+}
+
+func (v *Validator) recordGlobalReference(target *symbols.Symbol, at parser.Node) {
+	if v.initializingGlobal == nil || v.currentFunction != nil || target == nil {
+		return
+	}
+	if target == v.initializingGlobal {
+		v.errorf(at, "global initialization cycle: %q reads itself", target.Name)
+		return
+	}
+	if v.globalReferences == nil {
+		v.globalReferences = make(map[*symbols.Symbol]map[*symbols.Symbol]parser.Node)
+	}
+	if v.globalReferences[v.initializingGlobal] == nil {
+		v.globalReferences[v.initializingGlobal] = make(map[*symbols.Symbol]parser.Node)
+	}
+	v.globalReferences[v.initializingGlobal][target] = at
+}
+
+// ValidateGlobalInitializationCycles runs after all modules have been validated,
+// so references to globals in other modules are known as well.
+func (v *Validator) ValidateGlobalInitializationCycles() {
+	type reference struct {
+		from, to *symbols.Symbol
+		at       parser.Node
+	}
+	var references []reference
+	for from, targets := range v.globalReferences {
+		for to, at := range targets {
+			if v.globalDeclarations[to] {
+				references = append(references, reference{from: from, to: to, at: at})
+			}
+		}
+	}
+	sort.Slice(references, func(i, j int) bool {
+		left, right := references[i].at.GetLoc(), references[j].at.GetLoc()
+		if left.FilePath != right.FilePath {
+			return left.FilePath < right.FilePath
+		}
+		return left.Offset < right.Offset
+	})
+	for _, ref := range references {
+		if v.globalInitializationDependsOn(ref.to, ref.from, make(map[*symbols.Symbol]bool)) {
+			v.errorf(ref.at, "global initialization cycle: %q reads %q, which depends on %q", ref.from.Name, ref.to.Name, ref.from.Name)
+		}
+	}
+}
+
+func (v *Validator) globalInitializationDependsOn(from, target *symbols.Symbol, seen map[*symbols.Symbol]bool) bool {
+	if from == target {
+		return true
+	}
+	if seen[from] {
+		return false
+	}
+	seen[from] = true
+	for next := range v.globalReferences[from] {
+		if v.globalDeclarations[next] && v.globalInitializationDependsOn(next, target, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 func (v *Validator) ValidateFunction(fn *parser.FunctionDefNode) {
@@ -2133,6 +2197,9 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		if n.TaggedUnionType != nil {
 			return
 		}
+		if n.ResolvedIdentifier != nil {
+			v.recordGlobalReference(n.ResolvedIdentifier.Symbol, n)
+		}
 		if n.ResolvedIdentifier != nil && n.ResolvedIdentifier.Symbol != nil &&
 			n.ResolvedIdentifier.Symbol.Kind == symbols.SymbolKindVariable &&
 			types.HasError(n.ResolvedIdentifier.Symbol.Type) {
@@ -2307,9 +2374,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		// nothing to validate
 
 	case *parser.IdentifierNode:
-		if v.initializingGlobal != nil && n.Symbol == v.initializingGlobal {
-			v.errorf(n, "global initialization cycle: %q reads itself", n.Name)
-		}
+		v.recordGlobalReference(n.Symbol, n)
 		// Untyped compile-time integers remain untyped until a surrounding
 		// ordinary expression supplies a concrete type.
 		if n.Symbol != nil && !n.Symbol.InlineComptime && n.Symbol.Type != nil {
