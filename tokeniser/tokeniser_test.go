@@ -55,3 +55,20 @@ func TestUnterminatedStringAtEOF(t *testing.T) {
 		}
 	}
 }
+
+func TestStrayBackslash(t *testing.T) {
+	for _, source := range []string{"\\", "\\x", "let x = 1 \\x"} {
+		_, err := NewTokeniser(source, "backslash.qk").Tokenise()
+		if err == nil || !strings.Contains(err.Error(), "backslash must be followed by a newline") {
+			t.Fatalf("expected stray backslash error for %q, got %v", source, err)
+		}
+	}
+
+	tokens, err := NewTokeniser("\\\nvalue", "backslash.qk").Tokenise()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tokens) != 2 || tokens[0].Type != TokenIdentifier || tokens[0].Value != "value" || tokens[1].Type != TokenEof {
+		t.Fatalf("unexpected line continuation tokens: %v", tokens)
+	}
+}

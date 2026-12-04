@@ -435,8 +435,9 @@ func (t *Tokeniser) Tokenise() ([]Token, error) {
 		case '\\':
 			if t.Next() == '\n' {
 				t.Inc().Inc()
+				continue
 			}
-			continue
+			return nil, shared.NewError(t.GetLoc(), "backslash must be followed by a newline")
 		case '\n':
 			t.AddToken(TokenNewline, t.GetLoc())
 			t.Inc()
