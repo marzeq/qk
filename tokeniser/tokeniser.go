@@ -227,7 +227,7 @@ func (t *Tokeniser) ReadString() (string, error) {
 func (t *Tokeniser) IgnoreComment() {
 	t.Inc().Inc()
 
-	for t.Peek() != '\n' {
+	for t.Peek() != '\n' && t.Peek() != 0 {
 		t.Inc()
 	}
 }
