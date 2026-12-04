@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -38,6 +39,25 @@ let main() {}
 	})
 	if len(resolved) != 2 || resolved[0] != "first" || resolved[1] != "second" {
 		t.Fatalf("conditional imports lost semantic module identity: %v", resolved)
+	}
+}
+
+func TestUserStdModuleReportsReservedName(t *testing.T) {
+	for _, module := range []string{"std", "std.user"} {
+		for _, noStdlib := range []bool{false, true} {
+			t.Run(module+"/nostdlib="+strconv.FormatBool(noStdlib), func(t *testing.T) {
+				const path = "user_std.qk"
+				source := "module " + module + "\nlet main() {}\n"
+				_, err := runFrontend(
+					&Args{mainModule: ".", noStdlib: noStdlib}, loader.StageConfig{},
+					map[string]string{path: source}, map[string]string{path: "."},
+					map[string]bool{path: false}, map[string]map[string]string{".": {}},
+				)
+				if err == nil || !strings.Contains(err.Error(), "reserved for compiler-trusted standard-library sources") {
+					t.Fatalf("expected reserved module name error, got %v", err)
+				}
+			})
+		}
 	}
 }
 

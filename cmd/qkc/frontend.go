@@ -194,7 +194,7 @@ func runFrontend(
 				return err
 			}
 		}
-		if !args.noStdlib && name != builtinModule && !strings.HasPrefix(name, "core.") && name != "std" && !strings.HasPrefix(name, "std.") && !containsString(info.Imports, "std") {
+		if !args.noStdlib && name != builtinModule && !strings.HasPrefix(name, "core.") && !isStdModule(name) && !containsString(info.Imports, "std") {
 			info.Imports = append(info.Imports, "std")
 		}
 		if moduleNeedsDeferredSnapshots(info.Root) {
@@ -359,7 +359,7 @@ func sourceModuleGraph(sources, sourcePackages map[string]string, trustedSources
 		if name != builtinModule && !containsString(module.Imports, builtinModule) {
 			module.Imports = append(module.Imports, builtinModule)
 		}
-		if !noStdlib && name != builtinModule && !strings.HasPrefix(name, "core.") && name != "std" && !strings.HasPrefix(name, "std.") && !containsString(module.Imports, "std") {
+		if !noStdlib && name != builtinModule && !strings.HasPrefix(name, "core.") && !isStdModule(name) && !isStdModule(module.Name) && !containsString(module.Imports, "std") {
 			module.Imports = append(module.Imports, "std")
 		}
 	}
@@ -418,4 +418,8 @@ func containsString(values []string, target string) bool {
 		}
 	}
 	return false
+}
+
+func isStdModule(name string) bool {
+	return name == "std" || strings.HasPrefix(name, "std.")
 }
