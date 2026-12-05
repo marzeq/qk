@@ -4321,6 +4321,9 @@ func (g *Generator) generateIf(node *parser.IfNode) {
 	g.generateElseChain(node, elseTarget, mergeBlock)
 
 	g.currentBlock = mergeBlock
+	if !parser.NodeFallsThrough(node) {
+		g.Emit(ir.Unreachable{})
+	}
 }
 
 func (g *Generator) generateElseChain(node *parser.IfNode, startElse *ir.Block, mergeBlock *ir.Block) {

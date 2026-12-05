@@ -283,6 +283,31 @@ let main() { _ = choose(true, 1.5) }
 	}
 }
 
+func TestValueFunctionReturningFromEveryIfBranch(t *testing.T) {
+	const path = "returning_if.qk"
+	const source = `module main
+let choose(value: u8): u8 {
+  if value == 0 {
+    return 1
+  } else if value == 1 {
+    return 2
+  } else {
+    return 3
+  }
+}
+let main() { _ = choose(0) }
+`
+	frontend, err := runFrontend(
+		&Args{mainModule: ".", noStdlib: true}, loader.StageConfig{},
+		map[string]string{path: source}, map[string]string{path: "."},
+		map[string]bool{path: false}, map[string]map[string]string{".": {}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = buildLLVMModule(frontend.irModules["."], ".", true, "")
+}
+
 func TestDirectTypeConstructorsAndFactory(t *testing.T) {
 	const path = "type_values.qk"
 	const source = `module main
