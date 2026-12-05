@@ -48,6 +48,14 @@ func (e *CompileTimeUnavailableError) Error() string {
 	return e.Detail
 }
 
+func runtimeProcessGlobalError(name string) error {
+	detail := "std.os." + name + " is only available at runtime"
+	if name == "args" {
+		detail += "; use core.build.args for compiler arguments"
+	}
+	return &CompileTimeUnavailableError{Detail: detail}
+}
+
 // EvalValue is the compile-time representation of a value carried by regular
 // QK IR. The interpreter deliberately starts with the scalar and aggregate
 // values needed by staging; unsupported executed instructions report an error.
@@ -302,13 +310,14 @@ func EvalFloat(value float64, typ types.Type) EvalValue {
 func EvalBool(value bool) EvalValue { return EvalValue{Type: types.PrimitiveBool, Boolean: value} }
 
 type Evaluator struct {
-	Functions     map[string]*Function
-	Foreign       map[string]ExternDecl
-	ForeignLinks  map[string][]attributes.Link
-	Globals       map[string]EvalValue
-	MaxDepth      int
-	TargetTriple  string
-	TypeSatisfies func(types.Type, types.Type) (bool, error)
+	Functions      map[string]*Function
+	Foreign        map[string]ExternDecl
+	ForeignLinks   map[string][]attributes.Link
+	Globals        map[string]EvalValue
+	runtimeGlobals map[string]string
+	MaxDepth       int
+	TargetTriple   string
+	TypeSatisfies  func(types.Type, types.Type) (bool, error)
 }
 
 func NewEvaluator(modules ...*Module) *Evaluator {
@@ -319,7 +328,8 @@ func NewEvaluatorForTarget(triple string, modules ...*Module) *Evaluator {
 	evaluator := &Evaluator{
 		Functions: make(map[string]*Function), Foreign: make(map[string]ExternDecl),
 		ForeignLinks: make(map[string][]attributes.Link), Globals: make(map[string]EvalValue),
-		MaxDepth: 1024, TargetTriple: triple,
+		runtimeGlobals: make(map[string]string),
+		MaxDepth:       1024, TargetTriple: triple,
 	}
 	for _, module := range modules {
 		for _, external := range module.Externs {
@@ -333,6 +343,10 @@ func NewEvaluatorForTarget(triple string, modules ...*Module) *Evaluator {
 			}
 		}
 		for _, global := range module.Globals {
+			// Hosted startup populates these globals; compile-time calls never have process state.
+			if global.SourceModule == "std.os" && (global.SourceName == "args" || global.SourceName == "env") {
+				evaluator.runtimeGlobals[global.Name] = global.SourceName
+			}
 			if global.SourceModule == "core.build" && global.SourceName == "context" {
 				evaluator.Globals[global.Name] = EvalInteger(big.NewInt(1), global.Type)
 				continue
@@ -450,6 +464,9 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 				}
 				frame.values[instruction.Dest] = EvalValue{Type: frame.function.ValueType(instruction.Dest), pointer: &evalPointer{root: slot}}
 			case AddressOfGlobal:
+				if processState := e.runtimeGlobals[instruction.Name]; processState != "" {
+					return EvalValue{}, runtimeProcessGlobalError(processState)
+				}
 				if _, ok := e.Globals[instruction.Name]; !ok {
 					return EvalValue{}, fmt.Errorf("compile-time address of unavailable global %q", instruction.Name)
 				}
@@ -593,6 +610,9 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 				}
 				frame.values[instruction.Dest] = aggregate.Aggregate[instruction.Index]
 			case LoadGlobal:
+				if processState := e.runtimeGlobals[instruction.Name]; processState != "" {
+					return EvalValue{}, runtimeProcessGlobalError(processState)
+				}
 				value, ok := e.Globals[instruction.Name]
 				if !ok {
 					return EvalValue{}, fmt.Errorf("compile-time load reached unavailable global %q", instruction.Name)

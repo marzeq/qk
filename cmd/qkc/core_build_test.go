@@ -54,6 +54,56 @@ let main(): i32 = selected
 	}
 }
 
+func TestCoreBuildArgsAvailableAtCompileTime(t *testing.T) {
+	const source = `module main
+import core.build
+$if len(core.build.args) != 4 { compiler_error("wrong argument count") }
+$if core.build.args[0] != "." { compiler_error("wrong package argument") }
+$if core.build.args[1] != "two words" { compiler_error("wrong spaced argument") }
+$if core.build.args[2] != "a\\b\"c" { compiler_error("wrong escaped argument") }
+$if core.build.args[3] != "" { compiler_error("wrong empty argument") }
+let main() {}
+`
+	_, err := runFrontend(
+		&Args{mainModule: ".", noStdlib: true, buildArgs: []string{".", "two words", "a\\b\"c", ""}},
+		loader.StageConfig{}, map[string]string{"main.qk": source},
+		map[string]string{"main.qk": "."}, map[string]bool{"main.qk": false}, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCompileTimeRuntimeArgsDiagnostic(t *testing.T) {
+	libraryRoot := filepath.Clean(filepath.Join("..", "..", "libs"))
+	projectRoot := t.TempDir()
+	path := filepath.Join(projectRoot, "main.qk")
+	source := `module main
+import core.build
+import std.io
+import std.os
+let use_args() {
+  let args = $if core.build.context == .Runtime { std.os.args } else { core.build.args }
+  if len(args) < 2 { std.io.eprintln("Usage: {}", args[0]) }
+}
+let main() { $use_args() }
+`
+	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, sources, packages, trusted, resolutions, err := discoverSourcePackages(
+		".", projectRoot, "", []string{libraryRoot, projectRoot}, nil, libraryRoot, true,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = runFrontend(&Args{mainModule: ".", buildArgs: []string{".", "5"}}, loader.StageConfig{},
+		sources, packages, trusted, resolutions)
+	if err == nil || !strings.Contains(err.Error(), "std.os.args is only available at runtime; use core.build.args for compiler arguments") {
+		t.Fatalf("got %v, want the runtime arguments diagnostic", err)
+	}
+}
+
 func TestCoreBuildContextIsCompileTimeInsideEvaluation(t *testing.T) {
 	source := `module main
 import core.build

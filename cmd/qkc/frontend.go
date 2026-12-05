@@ -82,7 +82,7 @@ func runFrontend(
 		}
 	}
 	const coreBuildOrigin = "<core.build>"
-	sources[coreBuildOrigin] = coreBuildSource(config)
+	sources[coreBuildOrigin] = coreBuildSource(config, args.buildArgs)
 	sourcePackages[coreBuildOrigin] = "core.build"
 	trustedSources[coreBuildOrigin] = false
 	var preParsed map[string]*parser.RootNode

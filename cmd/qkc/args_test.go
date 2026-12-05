@@ -2,10 +2,26 @@ package main
 
 import (
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
 )
+
+func TestBuildAndRunArguments(t *testing.T) {
+	for _, command := range []string{"build", "run"} {
+		args, err := newArgumentParser([]string{command, "-no-emit", ".", "-v", "two words", ""}).parse()
+		if err != nil {
+			t.Fatalf("%s: %v", command, err)
+		}
+		if want := []string{".", "-v", "two words", ""}; !reflect.DeepEqual(args.buildArgs, want) {
+			t.Errorf("%s build args = %q, want %q", command, args.buildArgs, want)
+		}
+		if want := []string{"-v", "two words", ""}; !reflect.DeepEqual(args.programArgs, want) {
+			t.Errorf("%s program args = %q, want %q", command, args.programArgs, want)
+		}
+	}
+}
 
 func TestParseInstallArgs(t *testing.T) {
 	packageDir := t.TempDir()

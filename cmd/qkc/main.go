@@ -464,6 +464,7 @@ func main() {
 		check(err)
 
 		cmd := exec.Command(output, args.programArgs...)
+		cmd.Args[0] = args.packageArg
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		cmd.Stdin = os.Stdin

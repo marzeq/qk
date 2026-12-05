@@ -64,6 +64,7 @@ type Args struct {
 	file         string
 	packageArg   string
 	programArgs  []string
+	buildArgs    []string
 	installPath  string
 	output       string
 	mainModule   string
@@ -215,7 +216,7 @@ func (p *argumentParser) parse() (*Args, error) {
 	}
 	p.index = 1
 	for p.index < len(p.input) {
-		if p.args.run && p.args.packageArg != "" {
+		if !p.args.install && p.args.packageArg != "" {
 			p.args.programArgs = append(p.args.programArgs, p.input[p.index:]...)
 			p.index = len(p.input)
 			break
@@ -484,7 +485,7 @@ func printUsage() {
 	fmt.Printf(`QK compiler
 
 Usage:
-  %s build [options] [package]
+  %s build [options] [package] [arguments...]
   %s run [options] [package] [arguments...]
   %s install [options] <package> <directory>
   %s format [file.qk | directory | ./... ...]
@@ -497,8 +498,9 @@ Commands:
   install    Compile an executable in release mode and place it in directory
   format     Format QK files with the fixed source style
 
-A package may be a directory or one explicit .qk source file. Options for run
-must appear before the package; all following values are passed to the program.
+A package may be a directory or one explicit .qk source file. Options for build
+and run must appear before the package; all following values enter core.build.args.
+Run also passes them to the program as std.os.args.
 
 Build options:
   -o <file>             Set the output file name
@@ -556,6 +558,7 @@ func finaliseArgs(args *Args) error {
 	if args.packageArg == "" {
 		args.packageArg = "."
 	}
+	args.buildArgs = append([]string{args.packageArg}, args.programArgs...)
 	info, err := os.Stat(args.packageArg)
 	if err != nil {
 		return fmt.Errorf("package path does not exist: %s", args.packageArg)
