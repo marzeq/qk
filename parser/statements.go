@@ -1096,6 +1096,9 @@ func (p *Parser) parseModulePath() (string, string, error) {
 }
 
 func (p *Parser) ParseStatement() (Node, bool, error) {
+	if p.Match(tokeniser.TokenDot) {
+		return nil, false, shared.NewError(p.CurrLoc(), "unexpected leading '.' at start of statement; use '\\' to continue the previous line")
+	}
 	if p.matchCompileDirective() {
 		node, err := p.parseCompilerDirective()
 		return node, true, err

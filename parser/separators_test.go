@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/marzeq/qk/tokeniser"
@@ -41,6 +42,31 @@ func TestAggregateEntrySeparators(t *testing.T) {
 			_, err = NewParser(tokens).Parse()
 			if (err == nil) != tc.valid {
 				t.Fatalf("parse error = %v, want valid = %v", err, tc.valid)
+			}
+		})
+	}
+}
+
+func TestLeadingDotNeedsLineContinuation(t *testing.T) {
+	for _, test := range []struct {
+		name, source string
+		wantError    bool
+	}{
+		{"missing continuation", "let main() {\n  let value = get()\n    .orient(1)\n}", true},
+		{"explicit continuation", "let main() {\n  let value = get() \\\n    .orient(1)\n}", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tokens, err := tokeniser.NewTokeniser(test.source, "continuation.qk").Tokenise()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = NewParser(tokens).Parse()
+			if test.wantError {
+				if err == nil || !strings.Contains(err.Error(), "use '\\' to continue the previous line") {
+					t.Fatalf("expected line continuation error, got %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
 			}
 		})
 	}
