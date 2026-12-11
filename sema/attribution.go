@@ -437,7 +437,32 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 		n.SetType(types.UnresolvedEnum{})
 
 	case *parser.StructLiteralNode:
+		var fieldTypes map[string]types.Type
+		if n.Symbol != nil {
+			if structType, ok := types.Underlying(n.Symbol.TypeInfo).(types.StructType); ok {
+				fieldTypes = make(map[string]types.Type, len(structType.Fields))
+				for _, field := range structType.Fields {
+					fieldTypes[field.L] = field.R
+				}
+			}
+		}
 		for _, field := range n.Fields {
+			// A named struct literal supplies the expected type of each field even
+			// when its enclosing lambda's return type is still being inferred.
+			if call, ok := field.R.(*parser.FunctionCallNode); ok && call.TaggedUnionType == nil {
+				if literal, ok := call.Callee.(*parser.EnumLiteralNode); ok {
+					if expected := fieldTypes[field.L]; expected != nil {
+						if info, tagged := types.TaggedUnion(expected); tagged {
+							if variant, index, exists := info.Variant(literal.Variant); exists {
+								literal.Value = variant.TagValue
+								literal.SetType(info.Tag)
+								call.TaggedUnionType = expected
+								call.TaggedUnionVariant = index
+							}
+						}
+					}
+				}
+			}
 			a.attributeExpr(field.R)
 		}
 		for _, field := range n.Fields {

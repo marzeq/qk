@@ -112,7 +112,13 @@ func (p *Parser) synchroniseStatement() {
 }
 
 func (p *Parser) atStatementBoundary() bool {
-	return p.pos == 0 || p.tokens[p.pos-1].Type == tokeniser.TokenNewline ||
+	if p.pos == 0 {
+		return true
+	}
+	if p.pos > len(p.tokens) {
+		return false
+	}
+	return p.tokens[p.pos-1].Type == tokeniser.TokenNewline ||
 		p.tokens[p.pos-1].Type == tokeniser.TokenSemicolon
 }
 

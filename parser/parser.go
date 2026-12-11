@@ -296,7 +296,7 @@ func (p *Parser) synchroniseTopLevel() {
 	// Failed speculative parses must not affect the next declaration.
 	p.posStack = nil
 	depth := 0
-	atBoundary := p.pos == 0 || p.tokens[p.pos-1].Type == tokeniser.TokenNewline || p.tokens[p.pos-1].Type == tokeniser.TokenSemicolon
+	atBoundary := p.atStatementBoundary()
 	for !p.Match(tokeniser.TokenEof) {
 		if depth == 0 && atBoundary && isTopLevelStart(p.Peek()) {
 			return

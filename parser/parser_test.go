@@ -6,6 +6,24 @@ import (
 	"github.com/marzeq/qk/tokeniser"
 )
 
+func TestSyntaxErrorAtEOFDoesNotPanic(t *testing.T) {
+	for _, source := range []string{
+		"let main() {\n  if true {",
+		"let main() {\n  let value = if true { 1 } else { 2",
+	} {
+		t.Run(source, func(t *testing.T) {
+			tokens, err := tokeniser.NewTokeniser(source, "test.qk").Tokenise()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = NewParser(tokens).Parse()
+			if err == nil {
+				t.Fatal("expected a syntax error")
+			}
+		})
+	}
+}
+
 func parseTestRoot(t *testing.T, source string) *RootNode {
 	t.Helper()
 	tokens, err := tokeniser.NewTokeniser(source, "test.qk").Tokenise()
