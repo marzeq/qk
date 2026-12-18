@@ -805,21 +805,13 @@ func (p PrimitiveType) CanCoerceTo(other Type) bool {
 	}
 
 	if IsInteger(p) && IsInteger(otherPrimitive) {
-		if p == PrimitiveIsz && IsSigned(otherPrimitive) || otherPrimitive == PrimitiveUsz {
-			return true
-		}
-
-		if IsSigned(p) && IsSigned(otherPrimitive) {
-			return IntegerRank(p) <= IntegerRank(otherPrimitive)
-		}
-		if IsUnsigned(p) && IsUnsigned(otherPrimitive) {
-			return IntegerRank(p) <= IntegerRank(otherPrimitive)
-		}
-		return false
+		// Without a target, accept only conversions safe on both supported
+		// pointer widths. Semantic analysis uses CanCoerceForTarget instead.
+		return integerCoercion(p, otherPrimitive, 32) && integerCoercion(p, otherPrimitive, 64)
 	}
 
 	if IsInteger(p) && IsFloat(otherPrimitive) {
-		return true
+		return integerFloatCoercion(p, otherPrimitive, 32) && integerFloatCoercion(p, otherPrimitive, 64)
 	}
 
 	if IsFloat(p) && IsFloat(otherPrimitive) {
@@ -827,6 +819,121 @@ func (p PrimitiveType) CanCoerceTo(other Type) bool {
 	}
 
 	return false
+}
+
+// CanCoerceForTarget checks implicit conversions using the selected pointer width.
+func CanCoerceForTarget(from, to Type, pointerBits int) bool {
+	if p, ok := from.(PrimitiveType); ok {
+		if q, ok := to.(PrimitiveType); ok && IsInteger(p) {
+			if IsInteger(q) {
+				return integerCoercion(p, q, pointerBits)
+			}
+			if IsFloat(q) {
+				return integerFloatCoercion(p, q, pointerBits)
+			}
+		}
+	}
+	switch f := from.(type) {
+	case PointerType:
+		if t, ok := to.(PointerType); ok {
+			if !f.Mutable && t.Mutable {
+				return false
+			}
+			if f.Base.Equals(PrimitiveVoid) || t.Base.Equals(PrimitiveVoid) {
+				return true
+			}
+			return CanCoerceForTarget(f.Base, t.Base, pointerBits)
+		}
+	case MultipleReturnType:
+		if t, ok := to.(MultipleReturnType); ok && len(f.Types) == len(t.Types) {
+			for i := range f.Types {
+				if !CanCoerceForTarget(f.Types[i], t.Types[i], pointerBits) {
+					return false
+				}
+			}
+			return true
+		}
+	case FunctionType:
+		if t, ok := to.(FunctionType); ok && len(f.Parameters) == len(t.Parameters) && f.TypedVariadic == t.TypedVariadic {
+			for i := range f.Parameters {
+				if !CanCoerceForTarget(t.Parameters[i], f.Parameters[i], pointerBits) {
+					return false
+				}
+			}
+			return CanCoerceForTarget(f.ReturnType, t.ReturnType, pointerBits)
+		}
+	}
+	return from.CanCoerceTo(to)
+}
+
+func integerBits(p PrimitiveType, pointerBits int) int {
+	switch p {
+	case PrimitiveI8, PrimitiveU8:
+		return 8
+	case PrimitiveI16, PrimitiveU16:
+		return 16
+	case PrimitiveI32, PrimitiveU32:
+		return 32
+	case PrimitiveI64, PrimitiveU64:
+		return 64
+	case PrimitiveIsz, PrimitiveUsz:
+		return pointerBits
+	}
+	return 0
+}
+
+func integerCoercion(from, to PrimitiveType, pointerBits int) bool {
+	f, t := integerBits(from, pointerBits), integerBits(to, pointerBits)
+	if f == 0 || t == 0 {
+		return from == to
+	}
+	if IsSigned(from) {
+		return IsSigned(to) && f <= t
+	}
+	if IsUnsigned(to) {
+		return f <= t
+	}
+	return IsSigned(to) && f < t
+}
+
+func integerFloatCoercion(from, to PrimitiveType, pointerBits int) bool {
+	bits := integerBits(from, pointerBits)
+	if bits == 0 {
+		return false
+	}
+	if IsSigned(from) {
+		bits--
+	}
+	precision := 0
+	switch to {
+	case PrimitiveF32:
+		precision = 24
+	case PrimitiveF64:
+		precision = 53
+	}
+	return bits <= precision
+}
+
+// PromoteNumericForTarget chooses a common integer type using target widths.
+func PromoteNumericForTarget(a, b Type, pointerBits int) Type {
+	pa, aok := a.(PrimitiveType)
+	pb, bok := b.(PrimitiveType)
+	if aok && bok && IsInteger(pa) && IsInteger(pb) {
+		if CanCoerceForTarget(pa, pb, pointerBits) {
+			return pb
+		}
+		if CanCoerceForTarget(pb, pa, pointerBits) {
+			return pa
+		}
+		return ErrorType{}
+	}
+	common := PromoteNumeric(a, b)
+	if aok && bok && IsFloat(common) {
+		if IsInteger(pa) && !CanCoerceForTarget(pa, common, pointerBits) || IsInteger(pb) && !CanCoerceForTarget(pb, common, pointerBits) {
+			return ErrorType{}
+		}
+	}
+	return common
 }
 
 func (p PrimitiveType) CanCastTo(other Type) bool {
