@@ -2379,8 +2379,16 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 
 		n.SetType(types.StructType{Fields: fields})
 
+	case *parser.FloatLiteralNode:
+		target := n.GetType()
+		if types.IsUntyped(target) {
+			target = types.PrimitiveF64
+		}
+		if types.IsFloat(target) {
+			v.validateFloatLiteral(n, target)
+		}
+
 	case *parser.IntegerLiteralNode,
-		*parser.FloatLiteralNode,
 		*parser.BoolLiteralNode,
 		*parser.StringLiteralNode,
 		*parser.CStringLiteralNode,
@@ -2908,6 +2916,9 @@ func (v *Validator) createCast(node parser.ExpressionNode, target types.Type) pa
 		n.SetType(target)
 		return n
 	case *parser.FloatLiteralNode:
+		if types.IsFloat(target) && !v.validateFloatLiteral(n, target) {
+			return n
+		}
 		n.SetType(target)
 		return n
 	}
@@ -2916,6 +2927,19 @@ func (v *Validator) createCast(node parser.ExpressionNode, target types.Type) pa
 		Operand: node,
 		Type:    target,
 	}
+}
+
+func (v *Validator) validateFloatLiteral(n *parser.FloatLiteralNode, target types.Type) bool {
+	bits := 64
+	if types.Underlying(target).Equals(types.PrimitiveF32) {
+		bits = 32
+	}
+	if _, err := strconv.ParseFloat(n.Value, bits); err != nil {
+		v.errorf(n, "floating-point literal is out of range for %v", target)
+		n.SetType(types.ErrorType{})
+		return false
+	}
+	return true
 }
 
 func integerLiteralFits(text string, target types.Type, pointerBits int) bool {
@@ -3160,6 +3184,9 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 		n.SetType(types.UntypedInt{})
 	case *parser.FloatLiteralNode:
 		if types.IsFloat(expected) {
+			if !v.validateFloatLiteral(n, expected) {
+				return n
+			}
 			n.SetType(expected)
 			return n
 		}

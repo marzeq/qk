@@ -1143,3 +1143,32 @@ let main() { let value = library.used() }
 		t.Fatalf("library IR functions = %v, want only used", names)
 	}
 }
+
+func TestFloatLiteralRangeDiagnostics(t *testing.T) {
+	huge := strings.Repeat("9", 400) + ".0"
+	large32 := strings.Repeat("9", 39) + ".0"
+	max32 := "340282346638528859811704183484516925440.0"
+	for _, tc := range []struct{ name, source, diagnostic string }{
+		{"runtime f64", "let huge(): f64 = " + huge + "\nlet main() { let x = huge(); let _ = x }", "out of range for f64"},
+		{"staged f64", "let huge(): f64 = " + huge + "\nlet main() { let x = $huge(); let _ = x }", "out of range for f64"},
+		{"f32", "let main() { let x: f32 = " + large32 + "; let _ = x }", "out of range for f32"},
+		{"f32 cast", "let main() { let x = " + large32 + ".(f32); let _ = x }", "out of range for f32"},
+		{"untyped", "let main() { let x = " + huge + "; let _ = x }", "out of range for f64"},
+		{"f32 maximum", "let main() { let x: f32 = " + max32 + "; let _ = x }", ""},
+		{"f64 accepts f32 overflow", "let main() { let x: f64 = " + large32 + "; let _ = x }", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const path = "float_range.qk"
+			_, err := runFrontend(&Args{mainModule: ".", noStdlib: true}, loader.StageConfig{}, map[string]string{path: "module main\n" + tc.source + "\n"}, map[string]string{path: "."}, map[string]bool{path: false}, map[string]map[string]string{".": {}})
+			if tc.diagnostic == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.diagnostic) {
+				t.Fatalf("got %v, want diagnostic containing %q", err, tc.diagnostic)
+			}
+		})
+	}
+}
