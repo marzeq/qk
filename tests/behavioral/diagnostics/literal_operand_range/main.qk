@@ -1,0 +1,7 @@
+module main
+
+let main() {
+  let a: i8 = 1
+  let sum: i16 = a + 256
+  let _ = sum
+}

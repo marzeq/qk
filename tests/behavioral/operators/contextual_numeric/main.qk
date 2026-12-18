@@ -19,6 +19,8 @@ let main() {
   assert(staged == -128)
   let mixed: i16 = a + 1
   assert(mixed == -128)
+  let explicit: i16 = a.(i16) + 256
+  assert(explicit == 383)
   let literal: i16 = 127 + 1
   assert(literal == 128)
   let fa: f32 = 16777216.0

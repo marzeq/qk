@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:22
+   3 | let main() {
+   4 |   let a: i8 = 1
+   5 |   let sum: i16 = a + 256
+     |                      ^^^
+   6 |   let _ = sum
+   7 | }
+
+integer literal 256 is out of range for i8
