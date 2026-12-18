@@ -1151,12 +1151,13 @@ func (e *Evaluator) operand(operand Operand, frame *evalFrame) (EvalValue, error
 		}
 		return e.integer(value, operand.Type), nil
 	case OperandFloatConst:
-		value, err := strconv.ParseFloat(operand.FloatValue, 64)
+		bits := 64
+		if types.Underlying(operand.Type).Equals(types.PrimitiveF32) {
+			bits = 32
+		}
+		value, err := strconv.ParseFloat(operand.FloatValue, bits)
 		if err != nil {
 			return EvalValue{}, fmt.Errorf("invalid floating-point IR constant %q", operand.FloatValue)
-		}
-		if types.Underlying(operand.Type).Equals(types.PrimitiveF32) {
-			value = float64(float32(value))
 		}
 		return EvalFloat(value, operand.Type), nil
 	case OperandBoolConst:

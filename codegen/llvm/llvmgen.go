@@ -541,13 +541,13 @@ func (e *Emitter) OperandEmit(op ir.Operand) string {
 }
 
 func llvmFloatLiteral(value string, ty types.Type) string {
-	floatValue, err := strconv.ParseFloat(value, 64)
+	bits := 64
+	if types.Underlying(ty).Equals(types.PrimitiveF32) {
+		bits = 32
+	}
+	floatValue, err := strconv.ParseFloat(value, bits)
 	if err != nil {
 		panic(fmt.Sprintf("invalid float literal %q: %v", value, err))
-	}
-
-	if ty.Equals(types.PrimitiveF32) {
-		floatValue = float64(float32(floatValue))
 	}
 
 	return fmt.Sprintf("0x%016X", math.Float64bits(floatValue))

@@ -1,0 +1,23 @@
+module main
+
+let above(): f32 = 1.00000005960464477539062500000000001
+let midpoint(): f32 = 1.000000059604644775390625
+let below(): f32 = 1.00000005960464477539062499999999999
+let negative(): f32 = -1.00000005960464477539062500000000001
+
+let main() {
+  let x: f32 = 1.00000005960464477539062500000000001
+  assert(x > 1.0)
+  assert(above() > 1.0)
+  assert(midpoint() == 1.0)
+  assert(below() == 1.0)
+  assert(negative() < -1.0)
+  let staged_above: f32 = $above()
+  let staged_midpoint: f32 = $midpoint()
+  let staged_below: f32 = $below()
+  let staged_negative: f32 = $negative()
+  assert(staged_above == x)
+  assert(staged_midpoint == 1.0)
+  assert(staged_below == 1.0)
+  assert(staged_negative < -1.0)
+}
