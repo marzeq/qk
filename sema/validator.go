@@ -3192,8 +3192,8 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 		}
 		n.SetType(types.UntypedFloat{})
 	case *parser.UnaryOpNode:
-		if (types.IsNumeric(expected) && n.Op == parser.UnaryOpNegate) ||
-			((types.IsInteger(expected) || isFlagsType(expected)) && n.Op == parser.UnaryOpBitwiseNot) {
+		if types.IsUntyped(n.GetType()) && ((types.IsNumeric(expected) && n.Op == parser.UnaryOpNegate) ||
+			((types.IsInteger(expected) || isFlagsType(expected)) && n.Op == parser.UnaryOpBitwiseNot)) {
 			if literal, ok := n.Operand.(*parser.IntegerLiteralNode); ok && n.Op == parser.UnaryOpNegate && types.IsInteger(expected) {
 				if !negativeIntegerLiteralFits(literal.Value, expected, v.analyser.pointerBits) {
 					v.errorf(n, "integer literal -%s is out of range for %v", literal.Value, expected)
@@ -3229,7 +3229,7 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 		}
 		leftIsPointer := types.IsPointer(n.Operand1.GetType())
 		rightIsPointer := types.IsPointer(n.Operand2.GetType())
-		if types.IsNumeric(expected) && !leftIsPointer && !rightIsPointer &&
+		if types.IsUntyped(n.GetType()) && types.IsNumeric(expected) && !leftIsPointer && !rightIsPointer &&
 			(isArithmeticOperator(n.Op) || isBitwiseOperator(n.Op)) {
 			n.Operand1 = v.validateExprWithExpected(n.Operand1, expected)
 			n.Operand2 = v.validateExprWithExpected(n.Operand2, expected)

@@ -1,0 +1,33 @@
+module main
+
+let sum(a: i8, b: i8): i16 = a + b
+let staged_sum(): i16 {
+  let a: i8 = 127
+  let b: i8 = 1
+  return a + b
+}
+
+let main() {
+  let a: i8 = 127
+  let b: i8 = 1
+  let narrow = a + b
+  let wide: i16 = a + b
+  assert(narrow == -128)
+  assert(wide == -128)
+  assert(sum(a, b) == -128)
+  let staged: i16 = $staged_sum()
+  assert(staged == -128)
+  let mixed: i16 = a + 1
+  assert(mixed == -128)
+  let literal: i16 = 127 + 1
+  assert(literal == 128)
+  let fa: f32 = 16777216.0
+  let fb: f32 = 1.0
+  let float_wide: f64 = fa + fb
+  assert(float_wide == 16777216.0)
+  let inverted: i16 = ~a
+  assert(inverted == -128)
+  let negative: i8 = -128
+  let negated: i16 = -negative
+  assert(negated == -128)
+}
