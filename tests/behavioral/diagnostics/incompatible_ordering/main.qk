@@ -1,0 +1,8 @@
+module main
+
+let main() {
+  let a: i64 = -1
+  let b: u64 = 1
+  let less = a < b
+  let _ = less
+}

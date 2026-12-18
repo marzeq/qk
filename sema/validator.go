@@ -2089,6 +2089,10 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				break
 			}
 			common := types.PromoteNumericForTarget(t1, t2, v.analyser.pointerBits)
+			if types.HasError(common) {
+				v.errorf(n, "incompatible types for comparison: %v and %v", t1, t2)
+				break
+			}
 			if types.IsUntyped(common) {
 				v.errorf(n, "cannot infer numeric type for comparison")
 				break

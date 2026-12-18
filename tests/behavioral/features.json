@@ -18,7 +18,7 @@
     {
       "name": "operators",
       "positive": ["operators/all"],
-      "negative": ["operators/division_by_zero"]
+      "negative": ["operators/division_by_zero", "diagnostics/incompatible_ordering"]
     },
     {
       "name": "control flow",

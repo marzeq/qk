@@ -1,6 +1,7 @@
 package sema
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/marzeq/qk/parser"
@@ -175,6 +176,37 @@ func TestPointerCoercionsPreservePointee(t *testing.T) {
 			v.ValidateModule(root)
 			if (len(v.Errors()) == 0) != tc.valid {
 				t.Fatalf("errors: %v", v.Errors())
+			}
+		})
+	}
+}
+
+func TestOrderingRejectsIncompatibleNumericTypes(t *testing.T) {
+	for _, op := range []string{"<", "<=", ">", ">="} {
+		t.Run(op, func(t *testing.T) {
+			source := "module main\nlet main() {\nlet a: i64 = -1\nlet b: u64 = 1\nlet c = a " + op + " b\nlet _ = c\n}\n"
+			tokens, err := tokeniser.NewTokeniser(source, "ordering.qk").Tokenise()
+			if err != nil {
+				t.Fatal(err)
+			}
+			root, err := parser.NewParser(tokens).Parse()
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := NewAnalyser()
+			a.AnalyseModule(root, "main", false)
+			if len(a.Errors()) != 0 {
+				t.Fatal(a.Errors())
+			}
+			attr := a.NewAttributor()
+			attr.AttributeModule(root)
+			if len(attr.Errors()) != 0 {
+				t.Fatal(attr.Errors())
+			}
+			v := a.NewValidator()
+			v.ValidateModule(root)
+			if len(v.Errors()) != 1 || !strings.Contains(v.Errors()[0].Error(), "incompatible types for comparison: i64 and u64") {
+				t.Fatalf("unexpected diagnostics: %v", v.Errors())
 			}
 		})
 	}
