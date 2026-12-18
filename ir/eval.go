@@ -658,6 +658,23 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 				}
 				frame.values[instruction.Dest] = e.integer(new(big.Int).Quo(left, right), frame.function.ValueType(instruction.Dest))
 			case Mod:
+				leftValue, err := e.operand(instruction.Left, frame)
+				if err != nil {
+					return EvalValue{}, err
+				}
+				rightValue, err := e.operand(instruction.Right, frame)
+				if err != nil {
+					return EvalValue{}, err
+				}
+				if leftValue.Float != nil && rightValue.Float != nil {
+					value := math.Mod(*leftValue.Float, *rightValue.Float)
+					resultType := frame.function.ValueType(instruction.Dest)
+					if types.Underlying(resultType).Equals(types.PrimitiveF32) {
+						value = float64(float32(value))
+					}
+					frame.values[instruction.Dest] = EvalFloat(value, resultType)
+					break
+				}
 				left, right, err := e.integerOperands(instruction.Left, instruction.Right, frame)
 				if err != nil {
 					return EvalValue{}, err

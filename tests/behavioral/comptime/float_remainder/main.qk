@@ -1,0 +1,19 @@
+module main
+
+let remainder(a: f64, b: f64): f64 = a % b
+let remainder32(a: f32, b: f32): f32 = a % b
+
+let main() {
+  assert(remainder(5.5, 2.0) == 1.5)
+  let staged: f64 = $remainder(5.5, 2.0)
+  assert(staged == 1.5)
+  assert(remainder(-5.5, 2.0) == -1.5)
+  let negative: f64 = $remainder(-5.5, 2.0)
+  assert(negative == -1.5)
+  assert(remainder(5.5, -2.0) == 1.5)
+  let negative_divisor: f64 = $remainder(5.5, -2.0)
+  assert(negative_divisor == 1.5)
+  assert(remainder32(5.5, 2.0) == 1.5)
+  let staged32: f32 = $remainder32(5.5, 2.0)
+  assert(staged32 == 1.5)
+}

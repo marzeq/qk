@@ -1,6 +1,7 @@
 package ir
 
 import (
+	"math"
 	"math/big"
 	"strings"
 	"testing"
@@ -176,5 +177,48 @@ func TestEvaluatorReportsUnavailableExternalCallWhenExecuted(t *testing.T) {
 	_, err := NewEvaluator(&Module{Functions: []*Function{external, caller}}).Run("caller")
 	if err == nil || !strings.Contains(err.Error(), "unavailable function") {
 		t.Fatalf("expected unavailable external call error, got %v", err)
+	}
+}
+
+func TestEvaluatorFloatingRemainder(t *testing.T) {
+	for _, typ := range []types.PrimitiveType{types.PrimitiveF32, types.PrimitiveF64} {
+		t.Run(typ.String(), func(t *testing.T) {
+			fn := NewFunction("remainder", LinkageInternal, nil)
+			fn.Signature = FunctionSignature{ParamTypes: []types.Type{typ, typ}, ReturnType: typ}
+			entry := fn.NewBlock("entry")
+			fn.Entry = entry.ID
+			leftSlot, rightSlot := fn.NewSlot(typ, "left"), fn.NewSlot(typ, "right")
+			fn.AddParameter("left", typ, leftSlot)
+			fn.AddParameter("right", typ, rightSlot)
+			leftArg, rightArg := fn.NewValueOfType(typ), fn.NewValueOfType(typ)
+			left, right, result := fn.NewValueOfType(typ), fn.NewValueOfType(typ), fn.NewValueOfType(typ)
+			entry.Instr = []Instr{
+				Alloca{Slot: leftSlot}, Alloca{Slot: rightSlot},
+				Store{Slot: leftSlot, Value: ValueOperand(leftArg, typ)}, Store{Slot: rightSlot, Value: ValueOperand(rightArg, typ)},
+				Load{Dest: left, Slot: leftSlot}, Load{Dest: right, Slot: rightSlot},
+				Mod{Dest: result, Left: ValueOperand(left, typ), Right: ValueOperand(right, typ)},
+				Return{HasValue: true, Value: ValueOperand(result, typ)},
+			}
+			e := NewEvaluator(&Module{Functions: []*Function{fn}})
+			for _, tc := range []struct{ a, b, want float64 }{
+				{5.5, 2, 1.5}, {-5.5, 2, -1.5}, {5.5, -2, 1.5},
+				{-4, 2, math.Copysign(0, -1)}, {1, 0, math.NaN()},
+				{math.Inf(1), 2, math.NaN()}, {3, math.Inf(1), 3},
+			} {
+				got, err := e.Run("remainder", EvalFloat(tc.a, typ), EvalFloat(tc.b, typ))
+				if err != nil || got.Float == nil {
+					t.Fatalf("%v %% %v: got %v, %v", tc.a, tc.b, got, err)
+				}
+				if math.IsNaN(tc.want) {
+					if !math.IsNaN(*got.Float) {
+						t.Errorf("%v %% %v = %v, want NaN", tc.a, tc.b, *got.Float)
+					}
+					continue
+				}
+				if *got.Float != tc.want || math.Signbit(*got.Float) != math.Signbit(tc.want) {
+					t.Errorf("%v %% %v = %v, want %v", tc.a, tc.b, *got.Float, tc.want)
+				}
+			}
+		})
 	}
 }
