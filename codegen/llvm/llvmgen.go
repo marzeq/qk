@@ -791,6 +791,15 @@ func (e *Emitter) MulEmit(out *strings.Builder, m ir.Mul) {
 }
 
 func (e *Emitter) DivEmit(out *strings.Builder, d ir.Div) {
+	if types.IsSigned(d.Left.Type) {
+		// LLVM sdiv is undefined for the minimum signed value divided by -1.
+		// Dividing by 1 instead keeps the instruction defined; a wrapping
+		// negation supplies the result when the original divisor was -1.
+		typ, left, right := e.TypeEmit(d.Left.Type), e.OperandEmit(d.Left), e.OperandEmit(d.Right)
+		isNegativeOne, safeDivisor, quotient, negated := e.nextABITemp(), e.nextABITemp(), e.nextABITemp(), e.nextABITemp()
+		fmt.Fprintf(out, "%s = icmp eq %s %s, -1\n  %s = select i1 %s, %s 1, %s %s\n  %s = sdiv %s %s, %s\n  %s = sub %s 0, %s\n  %s = select i1 %s, %s %s, %s %s", isNegativeOne, typ, right, safeDivisor, isNegativeOne, typ, typ, right, quotient, typ, left, safeDivisor, negated, typ, left, e.ValueIDEmit(d.Dest), isNegativeOne, typ, negated, typ, quotient)
+		return
+	}
 	instr := "sdiv"
 	if types.IsFloat(d.Left.Type) {
 		instr = "fdiv"
@@ -801,6 +810,13 @@ func (e *Emitter) DivEmit(out *strings.Builder, d ir.Div) {
 }
 
 func (e *Emitter) ModEmit(out *strings.Builder, m ir.Mod) {
+	if types.IsSigned(m.Left.Type) {
+		// The remainder for divisor -1 is zero, including at the signed minimum.
+		typ, left, right := e.TypeEmit(m.Left.Type), e.OperandEmit(m.Left), e.OperandEmit(m.Right)
+		isNegativeOne, safeDivisor := e.nextABITemp(), e.nextABITemp()
+		fmt.Fprintf(out, "%s = icmp eq %s %s, -1\n  %s = select i1 %s, %s 1, %s %s\n  %s = srem %s %s, %s", isNegativeOne, typ, right, safeDivisor, isNegativeOne, typ, typ, right, e.ValueIDEmit(m.Dest), typ, left, safeDivisor)
+		return
+	}
 	instr := "srem"
 	if types.IsFloat(m.Left.Type) {
 		instr = "frem"

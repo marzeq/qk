@@ -1,0 +1,41 @@
+module main
+
+import std.os
+
+let div8(a: i8, b: i8): i8 = a / b
+let rem8(a: i8, b: i8): i8 = a % b
+let div16(a: i16, b: i16): i16 = a / b
+let rem16(a: i16, b: i16): i16 = a % b
+let div32(a: i32, b: i32): i32 = a / b
+let rem32(a: i32, b: i32): i32 = a % b
+let div64(a: i64, b: i64): i64 = a / b
+let rem64(a: i64, b: i64): i64 = a % b
+let divsz(a: isz, b: isz): isz = a / b
+let remsz(a: isz, b: isz): isz = a % b
+
+let main() {
+  let divisor: i32 = -len(std.os.args).(i32)
+  assert(divisor == -1)
+  assert(div8(-128, divisor.(i8)) == -128)
+  assert(rem8(-128, divisor.(i8)) == 0)
+  assert(div8(-128, divisor.(i8)) == $div8(-128, -1))
+  assert(rem8(-128, divisor.(i8)) == $rem8(-128, -1))
+  assert(div16(-32768, divisor.(i16)) == -32768)
+  assert(rem16(-32768, divisor.(i16)) == 0)
+  assert(div16(-32768, divisor.(i16)) == $div16(-32768, -1))
+  assert(rem16(-32768, divisor.(i16)) == $rem16(-32768, -1))
+  assert(div32(-2147483648, divisor) == -2147483648)
+  assert(rem32(-2147483648, divisor) == 0)
+  assert(div32(-2147483648, divisor) == $div32(-2147483648, -1))
+  assert(rem32(-2147483648, divisor) == $rem32(-2147483648, -1))
+  assert(div64(-9223372036854775808, divisor.(i64)) == -9223372036854775808)
+  assert(rem64(-9223372036854775808, divisor.(i64)) == 0)
+  assert(div64(-9223372036854775808, divisor.(i64)) == $div64(-9223372036854775808, -1))
+  assert(rem64(-9223372036854775808, divisor.(i64)) == $rem64(-9223372036854775808, -1))
+  let minimum: isz = -2147483648
+  let staged_sz: isz = $divsz(-2147483648, -1)
+  assert(divsz(minimum, divisor.(isz)) == staged_sz)
+  assert(remsz(minimum, divisor.(isz)) == 0)
+  assert(div32(-7, divisor) == 7)
+  assert(rem32(-7, divisor) == 0)
+}
