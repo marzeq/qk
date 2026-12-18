@@ -89,8 +89,8 @@
     },
     {
       "name": "compile-time selection",
-      "positive": ["comptime/selection", "comptime/typed_numeric", "comptime/float_print", "comptime/float_remainder", "comptime/float_division", "comptime/type_inspection", "compile_time/integer_overflow"],
-      "negative": ["diagnostics/comptime_error", "diagnostics/staged_numeric_narrowing"]
+      "positive": ["comptime/selection", "comptime/typed_numeric", "comptime/typed_expressions", "comptime/float_print", "comptime/float_remainder", "comptime/float_division", "comptime/type_inspection", "compile_time/integer_overflow"],
+      "negative": ["diagnostics/comptime_error", "diagnostics/staged_numeric_narrowing", "diagnostics/staged_expression_narrowing"]
     },
     {
       "name": "name resolution diagnostics",

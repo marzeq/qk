@@ -236,75 +236,10 @@ func (g *Generator) tryGenerateComptimeInitializer(expr parser.ExpressionNode) (
 	switch node := expr.(type) {
 	case *parser.SizeOfNode:
 		return ir.SizeofConstOperand(node.OperandType), true
-	case *parser.CastNode:
-		value, ok := g.tryGenerateComptimeInitializer(node.Operand)
-		if !ok {
-			return ir.Operand{}, false
-		}
-		value.Type = node.GetType()
-		return value, true
-	case *parser.UnaryOpNode:
-		value, ok := g.tryGenerateComptimeInitializer(node.Operand)
-		if !ok {
-			return ir.Operand{}, false
-		}
-		switch node.Op {
-		case parser.UnaryOpNegate:
-			zero := ir.IntConstOperand("0", node.GetType())
-			return ir.BinaryConstOperand("sub", zero, value, node.GetType()), true
-		case parser.UnaryOpBitwiseNot:
-			allBits := ir.IntConstOperand("-1", node.GetType())
-			return ir.BinaryConstOperand("xor", value, allBits, node.GetType()), true
-		case parser.UnaryOpLogicalNot:
-			one := ir.BoolConstOperand(true)
-			return ir.BinaryConstOperand("xor", value, one, node.GetType()), true
-		}
+	case *parser.CastNode, *parser.UnaryOpNode, *parser.BinaryOpNode:
+		// Evaluate operations in ordinary IR so staging uses the same fixed-width
+		// arithmetic, conversions, and diagnostics as function bodies.
 		return ir.Operand{}, false
-	case *parser.BinaryOpNode:
-		left, leftOK := g.tryGenerateComptimeInitializer(node.Operand1)
-		right, rightOK := g.tryGenerateComptimeInitializer(node.Operand2)
-		if !leftOK || !rightOK {
-			return ir.Operand{}, false
-		}
-		operator := ""
-		switch node.Op {
-		case parser.BinaryOpAdd:
-			operator = "add"
-		case parser.BinaryOpSubtract:
-			operator = "sub"
-		case parser.BinaryOpMultiply:
-			operator = "mul"
-		case parser.BinaryOpDivide:
-			if types.IsSigned(node.GetType()) {
-				operator = "sdiv"
-			} else {
-				operator = "udiv"
-			}
-		case parser.BinaryOpModulo:
-			if types.IsSigned(node.GetType()) {
-				operator = "srem"
-			} else {
-				operator = "urem"
-			}
-		case parser.BinaryOpBitwiseAnd:
-			operator = "and"
-		case parser.BinaryOpBitwiseOr:
-			operator = "or"
-		case parser.BinaryOpBitwiseXor:
-			operator = "xor"
-		case parser.BinaryOpShiftLeft:
-			operator = "shl"
-		case parser.BinaryOpShiftRight:
-			if types.IsSigned(node.GetType()) {
-				operator = "ashr"
-			} else {
-				operator = "lshr"
-			}
-		}
-		if operator == "" {
-			return ir.Operand{}, false
-		}
-		return ir.BinaryConstOperand(operator, left, right, node.GetType()), true
 	}
 	return ir.Operand{}, false
 }

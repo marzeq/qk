@@ -1,0 +1,19 @@
+module main
+
+let global: i32 = $(1.(i32) + 2.(i32))
+let main() {
+  assert(global == 3)
+  assert($(1.(i32) + 2.(i32)) == 3)
+  let widened: i64 = $(1.(i32) + 2.(i32))
+  assert(widened == 3)
+  let wrapped: i16 = $(127.(i8) + 1.(i8))
+  assert(wrapped == -128)
+  let floating: f32 = $(1.5.(f32) + 2.0.(f32))
+  assert(floating == 3.5)
+  let converted: i32 = $(1.5.(i32))
+  assert(converted == 1)
+  let negative: i32 = $(-1.(i32))
+  assert(negative == -1)
+  let contextual: u8 = $(1 + 2)
+  assert(contextual == 3)
+}

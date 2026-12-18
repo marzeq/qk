@@ -1,0 +1,5 @@
+module main
+let main() {
+  let result: u8 = $(1.(i32) + 2.(i32))
+  let _ = result
+}
