@@ -262,3 +262,35 @@ func TestEvaluatorFloatIntegerCastRange(t *testing.T) {
 		})
 	}
 }
+
+func TestEvaluatorIntegerToFloatRounding(t *testing.T) {
+	for _, tc := range []struct {
+		name, integer string
+		from, to      types.PrimitiveType
+		want          float64
+	}{
+		{"u64 above midpoint", "9223372586610589697", types.PrimitiveU64, types.PrimitiveF32, float64(float32(uint64(9223372586610589697)))},
+		{"u64 midpoint", "9223372586610589696", types.PrimitiveU64, types.PrimitiveF32, float64(float32(uint64(9223372586610589696)))},
+		{"i64 negative", "-4611686293305294849", types.PrimitiveI64, types.PrimitiveF32, float64(float32(int64(-4611686293305294849)))},
+		{"f64", "9223372586610589697", types.PrimitiveU64, types.PrimitiveF64, float64(uint64(9223372586610589697))},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fn := NewFunction("cast", LinkageInternal, nil)
+			fn.Signature = FunctionSignature{ParamTypes: []types.Type{tc.from}, ReturnType: tc.to}
+			entry := fn.NewBlock("entry")
+			fn.Entry = entry.ID
+			slot := fn.NewSlot(tc.from, "value")
+			fn.AddParameter("value", tc.from, slot)
+			arg, value, result := fn.NewValueOfType(tc.from), fn.NewValueOfType(tc.from), fn.NewValueOfType(tc.to)
+			entry.Instr = []Instr{Alloca{Slot: slot}, Store{Slot: slot, Value: ValueOperand(arg, tc.from)}, Load{Dest: value, Slot: slot}, Cast{Dest: result, From: ValueOperand(value, tc.from), To: tc.to}, Return{HasValue: true, Value: ValueOperand(result, tc.to)}}
+			integer, ok := new(big.Int).SetString(tc.integer, 10)
+			if !ok {
+				t.Fatal("invalid integer")
+			}
+			got, err := NewEvaluator(&Module{Functions: []*Function{fn}}).Run("cast", EvalInteger(integer, tc.from))
+			if err != nil || got.Float == nil || *got.Float != tc.want {
+				t.Fatalf("got %v, %v; want %v", got, err, tc.want)
+			}
+		})
+	}
+}

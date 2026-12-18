@@ -1,0 +1,16 @@
+module main
+import std.os
+
+let unsigned(a: u64): f32 = a.(f32)
+let signed(a: i64): f32 = a.(f32)
+
+let main() {
+  let value: u64 = 9223372586610589696 + len(std.os.args).(u64)
+  let staged: f32 = $unsigned(9223372586610589697)
+  assert(staged == unsigned(value))
+  let signed_value: i64 = 4611686293305294848 + len(std.os.args).(i64)
+  let staged_positive: f32 = $signed(4611686293305294849)
+  let staged_negative: f32 = $signed(-4611686293305294849)
+  assert(staged_positive == signed(signed_value))
+  assert(staged_negative == signed(-signed_value))
+}

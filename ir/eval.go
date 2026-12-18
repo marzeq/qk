@@ -873,9 +873,13 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 					if value.Integer == nil {
 						return EvalValue{}, fmt.Errorf("compile-time integer-to-float cast requires an integer")
 					}
-					floating, _ := new(big.Float).SetInt(value.Integer).Float64()
+					exact := new(big.Float).SetInt(value.Integer)
+					var floating float64
 					if to.Equals(types.PrimitiveF32) {
-						floating = float64(float32(floating))
+						rounded, _ := exact.Float32()
+						floating = float64(rounded)
+					} else {
+						floating, _ = exact.Float64()
 					}
 					frame.values[instruction.Dest] = EvalFloat(floating, instruction.To)
 					break
