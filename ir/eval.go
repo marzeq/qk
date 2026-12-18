@@ -646,7 +646,12 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 					return EvalValue{}, rightErr
 				}
 				if leftValue.Float != nil && rightValue.Float != nil {
-					frame.values[instruction.Dest] = EvalFloat(*leftValue.Float / *rightValue.Float, frame.function.ValueType(instruction.Dest))
+					resultType := frame.function.ValueType(instruction.Dest)
+					value := *leftValue.Float / *rightValue.Float
+					if types.Underlying(resultType).Equals(types.PrimitiveF32) {
+						value = float64(float32(*leftValue.Float) / float32(*rightValue.Float))
+					}
+					frame.values[instruction.Dest] = EvalFloat(value, resultType)
 					break
 				}
 				left, right, err := e.integerOperands(instruction.Left, instruction.Right, frame)
