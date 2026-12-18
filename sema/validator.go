@@ -1783,8 +1783,16 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				break
 			}
 		}
-		// Retyping a literal cannot construct a dynamic trait pointer.
-		if types.IsUntyped(n.Operand.GetType()) && !isTraitPointerType(targetType) {
+		// A floating literal cast to an integer must first acquire a floating
+		// representation; the enclosing cast then performs the conversion.
+		if _, isFloat := n.Operand.GetType().(types.UntypedFloat); isFloat && types.IsInteger(targetType) {
+			n.Operand = v.validateExprWithExpected(n.Operand, types.PrimitiveF64)
+			if types.HasError(n.Operand.GetType()) {
+				n.SetType(types.ErrorType{})
+				return
+			}
+		} else if types.IsUntyped(n.Operand.GetType()) && !isTraitPointerType(targetType) {
+			// Retyping a literal cannot construct a dynamic trait pointer.
 			n.Operand = v.createCast(n.Operand, targetType)
 		}
 

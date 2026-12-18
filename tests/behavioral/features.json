@@ -79,7 +79,7 @@
     },
     {
       "name": "numeric and checked casts",
-      "positive": ["casts/numeric_and_checked"],
+      "positive": ["casts/numeric_and_checked", "casts/float_literal_integer"],
       "negative": ["diagnostics/invalid_cast"]
     },
     {
