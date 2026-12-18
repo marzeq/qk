@@ -1791,6 +1791,18 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				n.SetType(types.ErrorType{})
 				return
 			}
+		} else if _, isInteger := n.Operand.GetType().(types.UntypedInt); isInteger && types.Underlying(targetType).Equals(types.PrimitiveBool) {
+			integerType := types.PrimitiveI64
+			if literal, ok := n.Operand.(*parser.IntegerLiteralNode); ok {
+				if value, ok := new(big.Int).SetString(literal.Value, 10); ok && value.Sign() >= 0 && value.BitLen() > 63 {
+					integerType = types.PrimitiveU64
+				}
+			}
+			n.Operand = v.validateExprWithExpected(n.Operand, integerType)
+			if types.HasError(n.Operand.GetType()) {
+				n.SetType(types.ErrorType{})
+				return
+			}
 		} else if types.IsUntyped(n.Operand.GetType()) && !isTraitPointerType(targetType) {
 			// Retyping a literal cannot construct a dynamic trait pointer.
 			n.Operand = v.createCast(n.Operand, targetType)

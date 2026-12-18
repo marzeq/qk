@@ -1341,7 +1341,7 @@ func (e *Emitter) CastEmit(out *strings.Builder, c ir.Cast) {
 		}
 
 		if types.IsInteger(fromPrim) && toPrim.Equals(types.PrimitiveBool) {
-			fmt.Fprintf(out, "%s = trunc %s %s to %s", e.ValueIDEmit(c.Dest), e.TypeEmit(from), e.OperandEmit(c.From), e.TypeEmit(to))
+			fmt.Fprintf(out, "%s = icmp ne %s %s, 0", e.ValueIDEmit(c.Dest), e.TypeEmit(from), e.OperandEmit(c.From))
 			return
 		}
 	}

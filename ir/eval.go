@@ -830,6 +830,23 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 				}
 				from := types.Underlying(instruction.From.Type)
 				to := types.Underlying(instruction.To)
+				if types.IsInteger(from) && to.Equals(types.PrimitiveBool) {
+					if value.Integer == nil {
+						return EvalValue{}, fmt.Errorf("compile-time integer-to-bool cast requires an integer")
+					}
+					result := EvalBool(value.Integer.Sign() != 0)
+					result.Type = instruction.To
+					frame.values[instruction.Dest] = result
+					break
+				}
+				if from.Equals(types.PrimitiveBool) && types.IsInteger(to) {
+					integer := int64(0)
+					if value.Boolean {
+						integer = 1
+					}
+					frame.values[instruction.Dest] = e.integer(big.NewInt(integer), instruction.To)
+					break
+				}
 				if types.IsFloat(from) && types.IsInteger(to) {
 					if value.Float == nil || math.IsNaN(*value.Float) || math.IsInf(*value.Float, 0) {
 						return EvalValue{}, fmt.Errorf("compile-time float-to-integer cast requires a finite float")

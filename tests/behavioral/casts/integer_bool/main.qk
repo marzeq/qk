@@ -1,0 +1,28 @@
+module main
+
+let to_bool(value: i32): bool = value.(bool)
+let from_bool(value: bool): i32 = value.(i32)
+let literal(): bool = 2.(bool)
+
+let main() {
+  let zero: i32 = 0
+  let two: i32 = 2
+  let negative: i32 = -2
+  let unsigned: u64 = 18446744073709551615
+  assert(!zero.(bool))
+  assert(two.(bool))
+  assert(negative.(bool))
+  assert(unsigned.(bool))
+  assert(!0.(bool))
+  assert(1.(bool))
+  assert(2.(bool))
+  assert((-2).(bool))
+  assert(18446744073709551615.(bool))
+  assert($to_bool(2))
+  assert(!$to_bool(0))
+  assert($to_bool(-2))
+  assert($literal())
+  let true_value: i32 = $from_bool(true)
+  let false_value: i32 = $from_bool(false)
+  assert(true_value == 1 && false_value == 0)
+}
