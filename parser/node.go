@@ -397,9 +397,10 @@ func (n *BoolLiteralNode) SetType(t types.Type)   { n.Type = t }
 func (n *BoolLiteralNode) GetType() types.Type    { return n.Type }
 
 type IntegerLiteralNode struct {
-	Value string
-	Loc   shared.Location
-	Type  types.Type
+	ResolvedType *ResolvedTypeNode
+	Value        string
+	Loc          shared.Location
+	Type         types.Type
 }
 
 func (n IntegerLiteralNode) GetLoc() shared.Location { return n.Loc }
@@ -417,9 +418,10 @@ func (n *ReprNode) SetType(t types.Type)   { n.Type = t }
 func (n *ReprNode) GetType() types.Type    { return n.Type }
 
 type FloatLiteralNode struct {
-	Value string
-	Loc   shared.Location
-	Type  types.Type
+	ResolvedType *ResolvedTypeNode
+	Value        string
+	Loc          shared.Location
+	Type         types.Type
 }
 
 func (n FloatLiteralNode) GetLoc() shared.Location { return n.Loc }

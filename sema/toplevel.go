@@ -672,10 +672,16 @@ func (a *Analyser) collectGlobalVariable(n *parser.DeclarationNode) {
 }
 
 func compileTimeLiteralType(value parser.ExpressionNode) types.Type {
-	switch value.(type) {
+	switch literal := value.(type) {
 	case *parser.IntegerLiteralNode:
+		if literal.ResolvedType != nil {
+			return literal.ResolvedType.Value
+		}
 		return types.UntypedInt{}
 	case *parser.FloatLiteralNode:
+		if literal.ResolvedType != nil {
+			return literal.ResolvedType.Value
+		}
 		return types.UntypedFloat{}
 	case *parser.BoolLiteralNode:
 		return types.PrimitiveBool

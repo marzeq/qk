@@ -1162,10 +1162,21 @@ func stageLiteral(value stageValue, loc shared.Location) parser.ExpressionNode {
 		}
 		return &parser.BoolLiteralNode{Value: text, Loc: loc}
 	}
-	if value.kind == stageFloat {
-		return &parser.FloatLiteralNode{Value: value.floating, Loc: loc}
+	var resolved *parser.ResolvedTypeNode
+	if value.typ != nil && !types.IsUntyped(value.typ) {
+		resolved = &parser.ResolvedTypeNode{Value: value.typ, Loc: loc}
 	}
-	return &parser.IntegerLiteralNode{Value: value.integer.String(), Loc: loc}
+	if value.kind == stageFloat {
+		return &parser.FloatLiteralNode{Value: value.floating, ResolvedType: resolved, Loc: loc}
+	}
+	return &parser.IntegerLiteralNode{Value: value.integer.String(), ResolvedType: resolved, Loc: loc}
+}
+
+func resolvedLiteralType(node *parser.ResolvedTypeNode) types.Type {
+	if node == nil {
+		return nil
+	}
+	return node.Value
 }
 
 func stageTypeNode(value stageValue, loc shared.Location) parser.TypeNode {
@@ -1284,9 +1295,9 @@ func (s *stageSelector) evaluate(node parser.ExpressionNode) (stageValue, bool, 
 		if !ok {
 			return stageValue{}, false, shared.NewError(node.Loc, "invalid compile-time integer")
 		}
-		return stageValue{kind: stageInteger, integer: value}, true, nil
+		return stageValue{kind: stageInteger, integer: value, typ: resolvedLiteralType(node.ResolvedType)}, true, nil
 	case *parser.FloatLiteralNode:
-		return stageValue{kind: stageFloat, floating: node.Value}, true, nil
+		return stageValue{kind: stageFloat, floating: node.Value, typ: resolvedLiteralType(node.ResolvedType)}, true, nil
 	case *parser.EnumLiteralNode:
 		return stageValue{kind: stageEnumLiteral, name: node.Variant}, true, nil
 	case *parser.IdentifierNode:

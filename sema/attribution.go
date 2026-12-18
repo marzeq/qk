@@ -389,10 +389,18 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 		}
 
 	case *parser.IntegerLiteralNode:
-		n.SetType(types.UntypedInt{})
+		if n.ResolvedType != nil {
+			n.SetType(n.ResolvedType.Value)
+		} else {
+			n.SetType(types.UntypedInt{})
+		}
 
 	case *parser.FloatLiteralNode:
-		n.SetType(types.UntypedFloat{})
+		if n.ResolvedType != nil {
+			n.SetType(n.ResolvedType.Value)
+		} else {
+			n.SetType(types.UntypedFloat{})
+		}
 
 	case *parser.BoolLiteralNode:
 		n.SetType(types.PrimitiveBool)

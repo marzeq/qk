@@ -3187,6 +3187,9 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 		n.SetType(expected)
 		return n
 	case *parser.IntegerLiteralNode:
+		if n.ResolvedType != nil {
+			break
+		}
 		if types.IsNumeric(expected) {
 			if types.IsInteger(expected) && !integerLiteralFits(n.Value, expected, v.analyser.pointerBits) {
 				v.errorf(n, "integer literal %s is out of range for %v", n.Value, expected)
@@ -3203,6 +3206,9 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 		}
 		n.SetType(types.UntypedInt{})
 	case *parser.FloatLiteralNode:
+		if n.ResolvedType != nil {
+			break
+		}
 		if types.IsFloat(expected) {
 			if !v.validateFloatLiteral(n, expected) {
 				return n

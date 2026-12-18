@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:4:22
+   2 | let value(): i32 = 1
+   3 | let main() {
+   4 |   let narrowed: u8 = $value()
+     |                      ^^^^^^^^
+   5 |   let _ = narrowed
+   6 | }
+
+cannot use i32 as u8

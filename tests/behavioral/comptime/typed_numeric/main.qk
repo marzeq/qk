@@ -1,0 +1,18 @@
+module main
+
+let value(): i32 = 1
+let decimal(): f32 = 1.5
+let byte(): i8 = 127
+let main() {
+  assert(value() == 1)
+  assert($value() == 1)
+  assert($decimal() == 1.5)
+  let floating: f64 = $value()
+  assert(floating == 1.0)
+  let widened: i64 = $value()
+  assert(widened == 1)
+  let result: i16 = $byte() + 1
+  assert(result == -128)
+  let literal: u8 = $1
+  assert(literal == 1)
+}
