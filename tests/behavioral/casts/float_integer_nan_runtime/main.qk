@@ -1,0 +1,8 @@
+module main
+import std.os
+let main() {
+  let zero: f64 = (len(std.os.args) - 1).(f64)
+  let nan = zero / zero
+  let x = nan.(i32)
+  let _ = x
+}

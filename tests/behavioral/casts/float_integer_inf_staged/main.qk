@@ -1,0 +1,7 @@
+module main
+let convert(): i32 {
+  let zero: f64 = 0.0
+  let infinity = 1.0 / zero
+  return infinity.(i32)
+}
+let main() { let x = $convert(); let _ = x }

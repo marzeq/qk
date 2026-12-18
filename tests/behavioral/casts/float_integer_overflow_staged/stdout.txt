@@ -1,0 +1,8 @@
+Error: <CASE>/main.qk:3:22
+   1 | module main
+   2 | let convert(a: f64): i32 = a.(i32)
+   3 | let main() { let x = $convert(4294967296.0); let _ = x }
+     |                      ^^^^^^^^^^^^^^^^^^^^^^
+   4 | 
+
+in compile-time call to convert: in compile-time call to __qk_panic: compile-time panic: float-to-integer cast out of range

@@ -2227,6 +2227,9 @@ func (g *Generator) generateCastExpr(node *parser.CastNode) ir.Operand {
 		}
 	}
 
+	if types.IsFloat(types.Underlying(from.Type)) && types.IsInteger(targetType) {
+		g.emitFloatIntegerRangeCheck(from, targetType)
+	}
 	dst := g.currentFunction.NewValueOfType(targetType)
 	g.Emit(ir.Cast{Dest: dst, From: from, To: targetType})
 	value := ir.ValueOperand(dst, targetType)
@@ -2234,6 +2237,62 @@ func (g *Generator) generateCastExpr(node *parser.CastNode) ir.Operand {
 		return g.packCheckedCast(value, ir.BoolConstOperand(true), node.GetType().(types.MultipleReturnType))
 	}
 	return value
+}
+
+// emitFloatIntegerRangeCheck validates the truncated result without depending on
+// the host pointer width. Sizeof remains target-dependent until IR execution.
+func (g *Generator) emitFloatIntegerRangeCheck(value ir.Operand, target types.Type) {
+	floatType := value.Type
+	one := ir.FloatConstOperand("1.0", floatType)
+	zero := ir.FloatConstOperand("0.0", floatType)
+	var lower, upper ir.Operand
+	if types.IsSigned(target) {
+		sizeID := g.currentFunction.NewValueOfType(types.PrimitiveUsz)
+		g.Emit(ir.Sizeof{Dest: sizeID, Type: target})
+		bitsID := g.currentFunction.NewValueOfType(types.PrimitiveUsz)
+		g.Emit(ir.Mul{Dest: bitsID, Left: ir.ValueOperand(sizeID, types.PrimitiveUsz), Right: ir.IntConstOperand("8", types.PrimitiveUsz)})
+		shiftID := g.currentFunction.NewValueOfType(types.PrimitiveUsz)
+		g.Emit(ir.Sub{Dest: shiftID, Left: ir.ValueOperand(bitsID, types.PrimitiveUsz), Right: ir.IntConstOperand("1", types.PrimitiveUsz)})
+		widthID := g.currentFunction.NewValueOfType(target)
+		g.Emit(ir.Cast{Dest: widthID, From: ir.ValueOperand(shiftID, types.PrimitiveUsz), To: target})
+		minID := g.currentFunction.NewValueOfType(target)
+		g.Emit(ir.ShiftLeft{Dest: minID, Left: ir.IntConstOperand("1", target), Right: ir.ValueOperand(widthID, target)})
+		lowerID := g.currentFunction.NewValueOfType(floatType)
+		g.Emit(ir.Cast{Dest: lowerID, From: ir.ValueOperand(minID, target), To: floatType})
+		lower = ir.ValueOperand(lowerID, floatType)
+		upperID := g.currentFunction.NewValueOfType(floatType)
+		g.Emit(ir.Sub{Dest: upperID, Left: zero, Right: lower})
+		upper = ir.ValueOperand(upperID, floatType)
+	} else {
+		lower = zero
+		maxID := g.currentFunction.NewValueOfType(target)
+		g.Emit(ir.BitwiseNot{Dest: maxID, Operand: ir.IntConstOperand("0", target)})
+		maxFloatID := g.currentFunction.NewValueOfType(floatType)
+		g.Emit(ir.Cast{Dest: maxFloatID, From: ir.ValueOperand(maxID, target), To: floatType})
+		upperID := g.currentFunction.NewValueOfType(floatType)
+		g.Emit(ir.Add{Dest: upperID, Left: ir.ValueOperand(maxFloatID, floatType), Right: one})
+		upper = ir.ValueOperand(upperID, floatType)
+	}
+	// The lower bound is exclusive at minimum - 1 because conversion truncates
+	// toward zero. At large magnitudes, that subtraction can round to minimum.
+	belowID := g.currentFunction.NewValueOfType(floatType)
+	g.Emit(ir.Sub{Dest: belowID, Left: lower, Right: one})
+	greaterID := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+	g.Emit(ir.CmpGt{Dest: greaterID, Left: value, Right: ir.ValueOperand(belowID, floatType)})
+	equalID := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+	g.Emit(ir.CmpEq{Dest: equalID, Left: value, Right: lower})
+	lowerOK := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+	g.Emit(ir.LogicalOr{Dest: lowerOK, Left: ir.ValueOperand(greaterID, types.PrimitiveBool), Right: ir.ValueOperand(equalID, types.PrimitiveBool)})
+	upperOK := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+	g.Emit(ir.CmpLt{Dest: upperOK, Left: value, Right: upper})
+	validID := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+	g.Emit(ir.LogicalAnd{Dest: validID, Left: ir.ValueOperand(lowerOK, types.PrimitiveBool), Right: ir.ValueOperand(upperOK, types.PrimitiveBool)})
+	valid := g.currentFunction.NewBlock("float.integer.valid")
+	invalid := g.currentFunction.NewBlock("float.integer.panic")
+	g.Emit(ir.Branch{Cond: ir.ValueOperand(validID, types.PrimitiveBool), Then: valid.ID, Else: invalid.ID})
+	g.currentBlock = invalid
+	g.emitRuntimePanic("float-to-integer cast out of range")
+	g.currentBlock = valid
 }
 
 func (g *Generator) generateArrayBorrow(operand parser.ExpressionNode, targetType types.Type, arrayType types.ArrayType) ir.Operand {

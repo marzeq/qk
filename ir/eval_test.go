@@ -222,3 +222,43 @@ func TestEvaluatorFloatingRemainder(t *testing.T) {
 		})
 	}
 }
+
+func TestEvaluatorFloatIntegerCastRange(t *testing.T) {
+	for _, tc := range []struct {
+		name, triple string
+		target       types.Type
+		value        float64
+		valid        bool
+		want         int64
+	}{
+		{"signed fractional minimum", "i386-linux", types.PrimitiveI8, -128.75, true, -128},
+		{"unsigned negative fraction", "i386-linux", types.PrimitiveU8, -0.75, true, 0},
+		{"unsigned negative", "i386-linux", types.PrimitiveU8, -1, false, 0},
+		{"signed overflow", "i386-linux", types.PrimitiveI32, 4294967296, false, 0},
+		{"pointer 32", "i386-linux", types.PrimitiveIsz, 2147483648, false, 0},
+		{"pointer 64", "x86_64-linux", types.PrimitiveIsz, 2147483648, true, 2147483648},
+		{"nan", "x86_64-linux", types.PrimitiveI32, math.NaN(), false, 0},
+		{"infinity", "x86_64-linux", types.PrimitiveI32, math.Inf(1), false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fn := NewFunction("cast", LinkageInternal, nil)
+			fn.Signature = FunctionSignature{ParamTypes: []types.Type{types.PrimitiveF64}, ReturnType: tc.target}
+			entry := fn.NewBlock("entry")
+			fn.Entry = entry.ID
+			slot := fn.NewSlot(types.PrimitiveF64, "value")
+			fn.AddParameter("value", types.PrimitiveF64, slot)
+			arg, value, result := fn.NewValueOfType(types.PrimitiveF64), fn.NewValueOfType(types.PrimitiveF64), fn.NewValueOfType(tc.target)
+			entry.Instr = []Instr{Alloca{Slot: slot}, Store{Slot: slot, Value: ValueOperand(arg, types.PrimitiveF64)}, Load{Dest: value, Slot: slot}, Cast{Dest: result, From: ValueOperand(value, types.PrimitiveF64), To: tc.target}, Return{HasValue: true, Value: ValueOperand(result, tc.target)}}
+			got, err := NewEvaluatorForTarget(tc.triple, &Module{Functions: []*Function{fn}}).Run("cast", EvalFloat(tc.value, types.PrimitiveF64))
+			if !tc.valid {
+				if err == nil {
+					t.Fatalf("got %v, want range error", got)
+				}
+				return
+			}
+			if err != nil || got.Integer == nil || got.Integer.Int64() != tc.want {
+				t.Fatalf("got %v, %v; want %d", got, err, tc.want)
+			}
+		})
+	}
+}

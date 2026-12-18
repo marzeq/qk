@@ -1,0 +1,8 @@
+module main
+import std.os
+let convert(a: f64): i32 = a.(i32)
+let main() {
+  let value: f64 = len(std.os.args).(f64) * 4294967296.0
+  let result = convert(value)
+  let _ = result
+}

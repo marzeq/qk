@@ -852,6 +852,20 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 						return EvalValue{}, fmt.Errorf("compile-time float-to-integer cast requires a finite float")
 					}
 					integer, _ := new(big.Float).SetFloat64(*value.Float).Int(nil)
+					size, _, err := qktarget.LayoutOf(instruction.To, e.TargetTriple)
+					if err != nil {
+						return EvalValue{}, err
+					}
+					bits := size * 8
+					if types.IsSigned(to) {
+						limit := new(big.Int).Lsh(big.NewInt(1), uint(bits-1))
+						minimum := new(big.Int).Neg(new(big.Int).Set(limit))
+						if integer.Cmp(minimum) < 0 || integer.Cmp(limit) >= 0 {
+							return EvalValue{}, fmt.Errorf("float-to-integer cast out of range")
+						}
+					} else if integer.Sign() < 0 || integer.BitLen() > bits {
+						return EvalValue{}, fmt.Errorf("float-to-integer cast out of range")
+					}
 					frame.values[instruction.Dest] = e.integer(integer, instruction.To)
 					break
 				}
@@ -1013,6 +1027,14 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 				value, handled, err := e.compilerImplCall(instruction, intrinsicArgs, frame.identity)
 				if instruction.Name == "__qk_assert" {
 					value, handled, err = evalAssertion(instruction, args)
+				} else if instruction.Name == "__qk_panic" && len(args) == 1 {
+					message, stringErr := evalString(args[0])
+					handled = true
+					if stringErr != nil {
+						err = stringErr
+					} else {
+						err = fmt.Errorf("compile-time panic: %s", message)
+					}
 				}
 				if !handled {
 					if foreign, ok := e.Foreign[callName]; ok && e.Functions[callName] == nil {

@@ -79,8 +79,8 @@
     },
     {
       "name": "numeric and checked casts",
-      "positive": ["casts/numeric_and_checked", "casts/float_literal_integer", "casts/integer_bool"],
-      "negative": ["diagnostics/invalid_cast"]
+      "positive": ["casts/numeric_and_checked", "casts/float_literal_integer", "casts/integer_bool", "casts/float_integer_bounds"],
+      "negative": ["diagnostics/invalid_cast", "casts/float_integer_overflow_runtime", "casts/float_integer_overflow_staged", "casts/float_integer_nan_runtime", "casts/float_integer_inf_staged"]
     },
     {
       "name": "layout and embed builtins",
