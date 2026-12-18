@@ -1,0 +1,18 @@
+module main
+
+let add(a: i8, b: u8): i16 = a + b
+let main() {
+  let a: i8 = -1
+  let b: u8 = 2
+  let sum = a + b
+  let wide: i32 = a + b
+  assert(sum == 1 && wide == 1)
+  assert(b + a == 1)
+  assert(a < b && b > a && a != b)
+  let staged: i16 = $add(-1, 2)
+  assert(staged == 1 && add(a, b) == staged)
+  let max: u8 = 255
+  let high: i8 = 127
+  let result: i32 = max + high
+  assert(result == 382)
+}

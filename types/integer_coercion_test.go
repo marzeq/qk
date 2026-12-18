@@ -22,3 +22,29 @@ func TestIntegerCoercionForTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegerPromotionFindsCommonType(t *testing.T) {
+	for _, tc := range []struct {
+		a, b PrimitiveType
+		bits int
+		want Type
+	}{
+		{PrimitiveI8, PrimitiveU8, 32, PrimitiveI16},
+		{PrimitiveI16, PrimitiveU16, 32, PrimitiveI32},
+		{PrimitiveI32, PrimitiveU32, 32, PrimitiveI64},
+		{PrimitiveIsz, PrimitiveU32, 32, PrimitiveI64},
+		{PrimitiveIsz, PrimitiveU32, 64, PrimitiveIsz},
+		{PrimitiveUsz, PrimitiveI32, 32, PrimitiveI64},
+		{PrimitiveUsz, PrimitiveI32, 64, ErrorType{}},
+		{PrimitiveI64, PrimitiveU64, 64, ErrorType{}},
+		{PrimitiveIsz, PrimitiveI32, 32, PrimitiveIsz},
+		{PrimitiveUsz, PrimitiveU64, 64, PrimitiveUsz},
+	} {
+		for _, operands := range [][2]PrimitiveType{{tc.a, tc.b}, {tc.b, tc.a}} {
+			got := PromoteNumericForTarget(operands[0], operands[1], tc.bits)
+			if !got.Equals(tc.want) {
+				t.Errorf("%s + %s on %d-bit target: got %v, want %v", operands[0], operands[1], tc.bits, got, tc.want)
+			}
+		}
+	}
+}

@@ -17,7 +17,7 @@
     },
     {
       "name": "operators",
-      "positive": ["operators/all", "operators/contextual_numeric", "operators/signed_division_overflow"],
+      "positive": ["operators/all", "operators/contextual_numeric", "operators/mixed_integer_promotion", "operators/signed_division_overflow"],
       "negative": ["operators/division_by_zero", "diagnostics/incompatible_ordering"]
     },
     {

@@ -913,11 +913,28 @@ func PromoteNumericForTarget(a, b Type, pointerBits int) Type {
 	pa, aok := a.(PrimitiveType)
 	pb, bok := b.(PrimitiveType)
 	if aok && bok && IsInteger(pa) && IsInteger(pb) {
-		if CanCoerceForTarget(pa, pb, pointerBits) {
+		aToB := CanCoerceForTarget(pa, pb, pointerBits)
+		bToA := CanCoerceForTarget(pb, pa, pointerBits)
+		if aToB && bToA {
+			// Equal-width pointer-sized and fixed-width types are equivalent
+			// in range. Prefer the pointer-sized type regardless of operand order.
+			if pa == PrimitiveIsz || pa == PrimitiveUsz {
+				return pa
+			}
 			return pb
 		}
-		if CanCoerceForTarget(pb, pa, pointerBits) {
+		if aToB {
+			return pb
+		}
+		if bToA {
 			return pa
+		}
+		// Mixed signed and unsigned operands may need a third type. Choose
+		// the smallest fixed-width signed type that represents both ranges.
+		for _, candidate := range []PrimitiveType{PrimitiveI8, PrimitiveI16, PrimitiveI32, PrimitiveI64} {
+			if CanCoerceForTarget(pa, candidate, pointerBits) && CanCoerceForTarget(pb, candidate, pointerBits) {
+				return candidate
+			}
 		}
 		return ErrorType{}
 	}
