@@ -10,6 +10,7 @@ import (
 )
 
 func ConfigureDeferredStage(analyser *sema.Analyser, config StageConfig, environmentFor ...func(string) *StageEnvironment) {
+	analyser.SetTarget(config.TargetTriple)
 	newSelector := func(module string, root *parser.RootNode, bindings map[string]types.Type) *stageSelector {
 		selector := &stageSelector{
 			config: config, module: module, specializing: true,

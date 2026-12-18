@@ -835,14 +835,8 @@ func CanCoerceForTarget(from, to Type, pointerBits int) bool {
 	}
 	switch f := from.(type) {
 	case PointerType:
-		if t, ok := to.(PointerType); ok {
-			if !f.Mutable && t.Mutable {
-				return false
-			}
-			if f.Base.Equals(PrimitiveVoid) || t.Base.Equals(PrimitiveVoid) {
-				return true
-			}
-			return CanCoerceForTarget(f.Base, t.Base, pointerBits)
+		if _, ok := to.(PointerType); ok {
+			return f.CanCoerceTo(to)
 		}
 	case MultipleReturnType:
 		if t, ok := to.(MultipleReturnType); ok && len(f.Types) == len(t.Types) {
@@ -1374,11 +1368,9 @@ func (p PointerType) CanCoerceTo(other Type) bool {
 		return false
 	}
 
-	if p.Base.Equals(PrimitiveVoid) || otherPointer.Base.Equals(PrimitiveVoid) {
-		return true
-	}
-
-	return p.Base.CanCoerceTo(otherPointer.Base)
+	// Erasing the pointee type is safe; recovering it requires an explicit cast.
+	// Other pointee types must match, even if their values can be coerced.
+	return otherPointer.Base.Equals(PrimitiveVoid) || p.Base.Equals(otherPointer.Base)
 }
 
 func (p PointerType) CanCastTo(other Type) bool {

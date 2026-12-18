@@ -519,7 +519,7 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 		if len(typs) > 0 {
 			currentType := typs[0]
 			for _, t := range typs[1:] {
-				got := types.CommonType(currentType, t)
+				got := types.PromoteNumericForTarget(currentType, t, a.analyser.pointerBits)
 				if types.HasError(got) {
 					a.errorf(n, "inconsistent slice element types: expected %v, got %v", currentType, t)
 				}
@@ -1090,7 +1090,7 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 			} else if n.Op == parser.BinaryOpSubtract && pointer1 && pointer2 && p1.Base.Equals(p2.Base) {
 				n.SetType(types.PrimitiveIsz)
 			} else if types.IsNumeric(t1) && types.IsNumeric(t2) {
-				got := types.PromoteNumeric(t1, t2)
+				got := types.PromoteNumericForTarget(t1, t2, a.analyser.pointerBits)
 				if types.HasError(got) {
 					a.errorf(n, "incompatible types for binary operator: %v and %v", t1, t2)
 					n.SetType(types.ErrorType{})
@@ -1137,7 +1137,7 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 				break
 			}
 			if types.IsInteger(t1) && types.IsInteger(t2) {
-				got := types.PromoteNumeric(t1, t2)
+				got := types.PromoteNumericForTarget(t1, t2, a.analyser.pointerBits)
 				if types.HasError(got) {
 					a.errorf(n, "incompatible integer types for bitwise operator: %v and %v", t1, t2)
 					n.SetType(types.ErrorType{})
@@ -2128,7 +2128,7 @@ func (a *Attributor) mergeReturnTypes(candidates []returnTypeCandidate, diagnost
 	current := candidates[0].ty
 	for _, candidate := range candidates[1:] {
 		if types.IsNumeric(current) && types.IsNumeric(candidate.ty) {
-			current = types.PromoteNumeric(current, candidate.ty)
+			current = types.PromoteNumericForTarget(current, candidate.ty, a.analyser.pointerBits)
 			if types.HasError(current) {
 				if diagnostic != "" {
 					a.errorf(candidate.node, "%s", diagnostic)

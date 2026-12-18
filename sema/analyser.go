@@ -4,6 +4,7 @@ import (
 	"github.com/marzeq/qk/parser"
 	"github.com/marzeq/qk/shared"
 	"github.com/marzeq/qk/symbols"
+	qktarget "github.com/marzeq/qk/target"
 	"github.com/marzeq/qk/types"
 )
 
@@ -15,6 +16,7 @@ type moduleState struct {
 }
 
 type Analyser struct {
+	pointerBits                   int
 	universe                      *symbols.Scope
 	current                       *symbols.Scope
 	modules                       map[string]*symbols.Module
@@ -46,6 +48,8 @@ type Analyser struct {
 	deferredTypeSelector          func(*parser.TypeAliasNode, *parser.RootNode, map[string]types.Type) (parser.TypeNode, error)
 	initializationDependencies    map[*symbols.Symbol]map[*symbols.Symbol]parser.Node
 }
+
+func (a *Analyser) SetTarget(triple string) { a.pointerBits, _ = qktarget.PointerBits(triple) }
 
 func (a *Analyser) SetStaging(staging bool) { a.staging = staging }
 
@@ -84,6 +88,7 @@ func NewAnalyser() *Analyser {
 		visitedFunctions:       make(map[*parser.FunctionDefNode]bool),
 	}
 
+	a.SetTarget("")
 	a.predefineBuiltins()
 	for _, name := range []string{"i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "isz", "usz", "bool", "str", "cstr"} {
 		if symbol, ok := a.universe.Resolve(name); ok {

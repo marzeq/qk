@@ -601,7 +601,7 @@ func (v *Validator) validateAssignment(n *parser.AssignmentNode) {
 			if types.HasError(target.GetType()) {
 				continue
 			}
-			if !result.Types[i].CanCoerceTo(target.GetType()) {
+			if !types.CanCoerceForTarget(result.Types[i], target.GetType(), v.analyser.pointerBits) {
 				v.errorf(target, "cannot assign %v to %v", result.Types[i], target.GetType())
 			}
 		}
@@ -1070,7 +1070,7 @@ func (v *Validator) reportInconsistentExpressionResults(candidates []returnTypeC
 			return
 		}
 		if types.IsNumeric(current) && types.IsNumeric(candidate.ty) {
-			current = types.PromoteNumeric(current, candidate.ty)
+			current = types.PromoteNumericForTarget(current, candidate.ty, v.analyser.pointerBits)
 			if types.HasError(current) {
 				v.errorf(candidate.node, "%s", diagnostic)
 				return
@@ -1361,7 +1361,7 @@ func (v *Validator) validateRangeFor(n *parser.RangeForNode) {
 		return
 	}
 
-	boundType := types.PromoteNumeric(n.Start.GetType(), n.End.GetType())
+	boundType := types.PromoteNumericForTarget(n.Start.GetType(), n.End.GetType(), v.analyser.pointerBits)
 	if !types.IsInteger(boundType) {
 		v.errorf(n, "range bounds must be integer types")
 		return
@@ -2009,7 +2009,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				break
 			}
 
-			common := types.PromoteNumeric(t1, t2)
+			common := types.PromoteNumericForTarget(t1, t2, v.analyser.pointerBits)
 			if types.HasError(common) {
 				v.errorf(n, "incompatible types for arithmetic: %v and %v", t1, t2)
 				break
@@ -2049,7 +2049,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				v.errorf(n, "bitwise operators require integer operands")
 				break
 			}
-			common := types.PromoteNumeric(t1, t2)
+			common := types.PromoteNumericForTarget(t1, t2, v.analyser.pointerBits)
 			if types.HasError(common) {
 				v.errorf(n, "incompatible integer types for bitwise operation: %v and %v", t1, t2)
 				break
@@ -2064,7 +2064,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 			parser.BinaryOpNotEqual:
 
 			if types.IsNumeric(t1) && types.IsNumeric(t2) {
-				common := types.PromoteNumeric(t1, t2)
+				common := types.PromoteNumericForTarget(t1, t2, v.analyser.pointerBits)
 				if types.HasError(common) {
 					v.errorf(n, "incompatible types for comparison: %v and %v", t1, t2)
 					break
@@ -2075,7 +2075,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				}
 				n.Operand1 = v.validateExprWithExpected(n.Operand1, common)
 				n.Operand2 = v.validateExprWithExpected(n.Operand2, common)
-			} else if !t1.CanCoerceTo(t2) && !t2.CanCoerceTo(t1) {
+			} else if !types.CanCoerceForTarget(t1, t2, v.analyser.pointerBits) && !types.CanCoerceForTarget(t2, t1, v.analyser.pointerBits) {
 				v.errorf(n, "incompatible types for comparison: %v and %v", t1, t2)
 			}
 
@@ -2088,7 +2088,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				v.errorf(n, "ordering operators require numeric operands")
 				break
 			}
-			common := types.PromoteNumeric(t1, t2)
+			common := types.PromoteNumericForTarget(t1, t2, v.analyser.pointerBits)
 			if types.IsUntyped(common) {
 				v.errorf(n, "cannot infer numeric type for comparison")
 				break
@@ -2332,7 +2332,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 			if common == nil {
 				common = el.GetType()
 			} else {
-				common = types.CommonType(common, el.GetType())
+				common = types.PromoteNumericForTarget(common, el.GetType(), v.analyser.pointerBits)
 				if types.HasError(common) {
 					v.errorf(n, "slice element type mismatch")
 					return
@@ -2914,7 +2914,7 @@ func (v *Validator) createCast(node parser.ExpressionNode, target types.Type) pa
 	}
 }
 
-func integerLiteralFits(text string, target types.Type) bool {
+func integerLiteralFits(text string, target types.Type, pointerBits int) bool {
 	primitive, ok := types.Underlying(target).(types.PrimitiveType)
 	if !ok {
 		return true
@@ -2927,13 +2927,15 @@ func integerLiteralFits(text string, target types.Type) bool {
 		bits = 16
 	case types.PrimitiveI32, types.PrimitiveU32:
 		bits = 32
-	case types.PrimitiveI64, types.PrimitiveU64, types.PrimitiveIsz, types.PrimitiveUsz:
+	case types.PrimitiveI64, types.PrimitiveU64:
 		bits = 64
+	case types.PrimitiveIsz, types.PrimitiveUsz:
+		bits = pointerBits
 	default:
 		return true
 	}
 	value, ok := new(big.Int).SetString(text, 10)
-	if !ok {
+	if !ok || bits == 0 {
 		return false
 	}
 	if types.IsUnsigned(primitive) {
@@ -2945,7 +2947,25 @@ func integerLiteralFits(text string, target types.Type) bool {
 	return value.Cmp(minimum) >= 0 && value.Cmp(maximum) <= 0
 }
 
-func negativeIntegerLiteralFits(text string, target types.Type) bool {
+func integerLiteralFitsFloat(text string, target types.Type) bool {
+	value, ok := new(big.Int).SetString(text, 10)
+	if !ok {
+		return false
+	}
+	value.Abs(value)
+	precision, exponent := 0, 0
+	switch types.Underlying(target) {
+	case types.PrimitiveF32:
+		precision, exponent = 24, 128
+	case types.PrimitiveF64:
+		precision, exponent = 53, 1024
+	default:
+		return false
+	}
+	return value.BitLen() <= exponent && (value.Sign() == 0 || value.BitLen()-int(value.TrailingZeroBits()) <= precision)
+}
+
+func negativeIntegerLiteralFits(text string, target types.Type, pointerBits int) bool {
 	primitive, ok := types.Underlying(target).(types.PrimitiveType)
 	if !ok || !types.IsSigned(primitive) {
 		return false
@@ -2958,13 +2978,15 @@ func negativeIntegerLiteralFits(text string, target types.Type) bool {
 		bits = 16
 	case types.PrimitiveI32:
 		bits = 32
-	case types.PrimitiveI64, types.PrimitiveIsz:
+	case types.PrimitiveI64:
 		bits = 64
+	case types.PrimitiveIsz:
+		bits = pointerBits
 	default:
 		return false
 	}
 	value, ok := new(big.Int).SetString(text, 10)
-	if !ok || value.Sign() < 0 {
+	if !ok || value.Sign() < 0 || bits == 0 {
 		return false
 	}
 	limit := new(big.Int).Lsh(big.NewInt(1), uint(bits-1))
@@ -3033,7 +3055,7 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 
 	if identifier := comptimeIdentifier(node); identifier != nil && identifier.Symbol != nil &&
 		identifier.Symbol.InlineComptime && types.IsUntyped(node.GetType()) && expected != nil &&
-		!types.IsUntyped(expected) && node.GetType().CanCoerceTo(expected) {
+		!types.IsUntyped(expected) && types.CanCoerceForTarget(node.GetType(), expected, v.analyser.pointerBits) {
 		setComptimeReferenceType(node, expected)
 		return node
 	}
@@ -3118,8 +3140,13 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 		return n
 	case *parser.IntegerLiteralNode:
 		if types.IsNumeric(expected) {
-			if types.IsInteger(expected) && !integerLiteralFits(n.Value, expected) {
+			if types.IsInteger(expected) && !integerLiteralFits(n.Value, expected, v.analyser.pointerBits) {
 				v.errorf(n, "integer literal %s is out of range for %v", n.Value, expected)
+				n.SetType(types.ErrorType{})
+				return n
+			}
+			if types.IsFloat(expected) && !integerLiteralFitsFloat(n.Value, expected) {
+				v.errorf(n, "integer literal %s cannot be represented exactly as %v", n.Value, expected)
 				n.SetType(types.ErrorType{})
 				return n
 			}
@@ -3137,7 +3164,7 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 		if (types.IsNumeric(expected) && n.Op == parser.UnaryOpNegate) ||
 			((types.IsInteger(expected) || isFlagsType(expected)) && n.Op == parser.UnaryOpBitwiseNot) {
 			if literal, ok := n.Operand.(*parser.IntegerLiteralNode); ok && n.Op == parser.UnaryOpNegate && types.IsInteger(expected) {
-				if !negativeIntegerLiteralFits(literal.Value, expected) {
+				if !negativeIntegerLiteralFits(literal.Value, expected, v.analyser.pointerBits) {
 					v.errorf(n, "integer literal -%s is out of range for %v", literal.Value, expected)
 					n.SetType(types.ErrorType{})
 					return n
@@ -3202,7 +3229,7 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 	}
 
 	if n, ok := node.(*parser.IdentifierNode); ok &&
-		types.IsUntyped(n.GetType()) && !types.IsUntyped(expected) && n.GetType().CanCoerceTo(expected) {
+		types.IsUntyped(n.GetType()) && !types.IsUntyped(expected) && types.CanCoerceForTarget(n.GetType(), expected, v.analyser.pointerBits) {
 		n.Symbol.Type = expected
 		n.SetType(expected)
 		return n
@@ -3229,7 +3256,7 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 	// object. In particular, the empty trait accepts every pointer, including
 	// a pointer to the storage of an existing any value.
 	if _, sourceIsTrait := v.analyser.traitPointer(got); sourceIsTrait {
-		if _, targetIsTrait := v.analyser.traitPointer(expected); targetIsTrait && got.CanCoerceTo(expected) {
+		if _, targetIsTrait := v.analyser.traitPointer(expected); targetIsTrait && types.CanCoerceForTarget(got, expected, v.analyser.pointerBits) {
 			if got.Equals(expected) {
 				return node
 			}
@@ -3297,7 +3324,7 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 			return node
 		}
 	}
-	if !got.CanCoerceTo(expected) {
+	if !types.CanCoerceForTarget(got, expected, v.analyser.pointerBits) {
 		v.errorf(node, "cannot use %v as %v", got, expected)
 		return node
 	}

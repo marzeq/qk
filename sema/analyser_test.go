@@ -94,3 +94,88 @@ let main() { let result: usz = fib(8) }
 		t.Fatal(errs)
 	}
 }
+
+func TestIntegerCoercionsFollowTarget(t *testing.T) {
+	for _, tc := range []struct {
+		triple, source string
+		valid          bool
+	}{
+		{"i386-linux", "let x: isz = 300\nlet y: i32 = x", true},
+		{"x86_64-linux", "let x: isz = 300\nlet y: i32 = x", false},
+		{"i386-linux", "let x: i64 = 300\nlet y: isz = x", false},
+		{"x86_64-linux", "let x: i64 = 300\nlet y: isz = x", true},
+		{"x86_64-linux", "let x: isz = 300\nlet y: i8 = x", false},
+		{"x86_64-linux", "let x: i32 = -1\nlet y: usz = x", false},
+		{"i386-linux", "let x: isz = 2147483648", false},
+		{"x86_64-linux", "let x: isz = 2147483648", true},
+		{"x86_64-linux", "let x: i32 = 16777217\nlet y: f32 = x", false},
+		{"x86_64-linux", "let x: f32 = 16777217", false},
+		{"x86_64-linux", "let x: f32 = 16777216", true},
+	} {
+		t.Run(tc.triple+"/"+tc.source, func(t *testing.T) {
+			tokens, err := tokeniser.NewTokeniser("module main\nlet main() {\n"+tc.source+"\n}\n", "test.qk").Tokenise()
+			if err != nil {
+				t.Fatal(err)
+			}
+			root, err := parser.NewParser(tokens).Parse()
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := NewAnalyser()
+			a.SetTarget(tc.triple)
+			a.AnalyseModule(root, "main", false)
+			if len(a.Errors()) != 0 {
+				t.Fatal(a.Errors())
+			}
+			attr := a.NewAttributor()
+			attr.AttributeModule(root)
+			if len(attr.Errors()) != 0 {
+				t.Fatal(attr.Errors())
+			}
+			v := a.NewValidator()
+			v.ValidateModule(root)
+			if (len(v.Errors()) == 0) != tc.valid {
+				t.Fatalf("errors: %v", v.Errors())
+			}
+		})
+	}
+}
+
+func TestPointerCoercionsPreservePointee(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		valid      bool
+	}{
+		{"different pointees", "let mut x: i8 = 7\nlet p: *mut i8 = x.&mut\nlet q: *mut i64 = p\nq.* = 42", false},
+		{"explicit cast", "let mut x: i8 = 7\nlet p: *mut i8 = x.&mut\nlet q: *mut i64 = p.(*mut i64)", true},
+		{"erase pointee", "let mut x: i8 = 7\nlet p: *mut void = x.&mut", true},
+		{"recover pointee", "let mut x: i8 = 7\nlet p: *mut void = x.&mut\nlet q: *mut i8 = p", false},
+		{"explicit recovery", "let mut x: i8 = 7\nlet p: *mut void = x.&mut\nlet q: *mut i8 = p.(*mut i8)", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tokens, err := tokeniser.NewTokeniser("module main\nlet main() {\n"+tc.body+"\n}\n", "test.qk").Tokenise()
+			if err != nil {
+				t.Fatal(err)
+			}
+			root, err := parser.NewParser(tokens).Parse()
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := NewAnalyser()
+			a.AnalyseModule(root, "main", false)
+			if len(a.Errors()) != 0 {
+				t.Fatal(a.Errors())
+			}
+			attr := a.NewAttributor()
+			attr.AttributeModule(root)
+			if len(attr.Errors()) != 0 {
+				t.Fatal(attr.Errors())
+			}
+			v := a.NewValidator()
+			v.ValidateModule(root)
+			if (len(v.Errors()) == 0) != tc.valid {
+				t.Fatalf("errors: %v", v.Errors())
+			}
+		})
+	}
+}

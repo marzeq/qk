@@ -7,12 +7,12 @@ Error: <CASE>/main.qk:8:15
   10 |   }
 
 expected ',' after match arm
-Error: <CASE>/main.qk:9:13
+Error: <CASE>/main.qk:9:5
    7 |   match choice {
    8 |     .First => 1
    9 |     .Second => 2
-     |             ^^
+     |     ^
   10 |   }
   11 | }
 
-expected ';' or '\n' to end statement
+unexpected leading '.' at start of statement; use '\' to continue the previous line
