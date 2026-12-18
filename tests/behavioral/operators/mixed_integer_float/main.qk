@@ -1,0 +1,18 @@
+module main
+
+let add(a: i32, b: f32): f64 = a + b
+let main() {
+  let a: i32 = 16777217
+  let b: f32 = 1.5
+  let sum = a + b
+  let wide: f64 = a + b
+  assert(sum == 16777218.5 && wide == 16777218.5)
+  assert(b + a == sum)
+  assert(a > b && b < a && a != b)
+  let staged: f64 = $add(16777217, 1.5)
+  assert(staged == sum)
+  let small: i16 = 1
+  let large: f32 = 16777216.0
+  let rounded: f64 = small + large
+  assert(rounded == 16777216.0)
+}

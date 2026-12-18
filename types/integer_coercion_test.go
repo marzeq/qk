@@ -48,3 +48,30 @@ func TestIntegerPromotionFindsCommonType(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegerFloatPromotionFindsCommonType(t *testing.T) {
+	for _, tc := range []struct {
+		integer, floating PrimitiveType
+		bits              int
+		want              Type
+	}{
+		{PrimitiveI16, PrimitiveF32, 32, PrimitiveF32},
+		{PrimitiveU16, PrimitiveF32, 64, PrimitiveF32},
+		{PrimitiveI32, PrimitiveF32, 64, PrimitiveF64},
+		{PrimitiveU32, PrimitiveF32, 64, PrimitiveF64},
+		{PrimitiveI32, PrimitiveF64, 32, PrimitiveF64},
+		{PrimitiveIsz, PrimitiveF32, 32, PrimitiveF64},
+		{PrimitiveIsz, PrimitiveF32, 64, ErrorType{}},
+		{PrimitiveUsz, PrimitiveF64, 32, PrimitiveF64},
+		{PrimitiveUsz, PrimitiveF64, 64, ErrorType{}},
+		{PrimitiveI64, PrimitiveF32, 64, ErrorType{}},
+		{PrimitiveU64, PrimitiveF64, 64, ErrorType{}},
+	} {
+		for _, operands := range [][2]PrimitiveType{{tc.integer, tc.floating}, {tc.floating, tc.integer}} {
+			got := PromoteNumericForTarget(operands[0], operands[1], tc.bits)
+			if !got.Equals(tc.want) {
+				t.Errorf("%s and %s on %d-bit target: got %v, want %v", operands[0], operands[1], tc.bits, got, tc.want)
+			}
+		}
+	}
+}

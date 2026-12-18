@@ -908,7 +908,7 @@ func integerFloatCoercion(from, to PrimitiveType, pointerBits int) bool {
 	return bits <= precision
 }
 
-// PromoteNumericForTarget chooses a common integer type using target widths.
+// PromoteNumericForTarget chooses a value-preserving common numeric type for the target.
 func PromoteNumericForTarget(a, b Type, pointerBits int) Type {
 	pa, aok := a.(PrimitiveType)
 	pb, bok := b.(PrimitiveType)
@@ -938,13 +938,15 @@ func PromoteNumericForTarget(a, b Type, pointerBits int) Type {
 		}
 		return ErrorType{}
 	}
-	common := PromoteNumeric(a, b)
-	if aok && bok && IsFloat(common) {
-		if IsInteger(pa) && !CanCoerceForTarget(pa, common, pointerBits) || IsInteger(pb) && !CanCoerceForTarget(pb, common, pointerBits) {
-			return ErrorType{}
+	if aok && bok && (IsInteger(pa) && IsFloat(pb) || IsFloat(pa) && IsInteger(pb)) {
+		for _, candidate := range []PrimitiveType{PrimitiveF32, PrimitiveF64} {
+			if CanCoerceForTarget(pa, candidate, pointerBits) && CanCoerceForTarget(pb, candidate, pointerBits) {
+				return candidate
+			}
 		}
+		return ErrorType{}
 	}
-	return common
+	return PromoteNumeric(a, b)
 }
 
 func (p PrimitiveType) CanCastTo(other Type) bool {
