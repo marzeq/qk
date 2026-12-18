@@ -18,7 +18,7 @@
     {
       "name": "operators",
       "positive": ["operators/all", "operators/contextual_numeric", "operators/mixed_integer_promotion", "operators/mixed_integer_float", "operators/signed_division_overflow"],
-      "negative": ["operators/division_by_zero", "diagnostics/incompatible_ordering", "diagnostics/literal_operand_range"]
+      "negative": ["operators/division_by_zero", "diagnostics/incompatible_ordering", "diagnostics/literal_operand_range", "diagnostics/float_integer_literal_range"]
     },
     {
       "name": "control flow",

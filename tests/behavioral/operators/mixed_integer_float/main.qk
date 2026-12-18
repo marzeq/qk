@@ -1,6 +1,7 @@
 module main
 
 let add(a: i32, b: f32): f64 = a + b
+let staged_literal(a: f32): f64 = a + 16777217
 let main() {
   let a: i32 = 16777217
   let b: f32 = 1.5
@@ -11,6 +12,15 @@ let main() {
   assert(a > b && b < a && a != b)
   let staged: f64 = $add(16777217, 1.5)
   assert(staged == sum)
+  let one: f32 = 1.0
+  let literal_sum = one + 16777217
+  let literal_wide: f64 = 16777217 + one
+  assert(literal_sum == 16777218.0 && literal_wide == 16777218.0)
+  assert(one < 16777217 && 16777217 > one)
+  let staged_literal_result: f64 = $staged_literal(1.0)
+  assert(staged_literal_result == literal_sum)
+  let exact_literal: f64 = one + 16777216
+  assert(exact_literal == 16777216.0)
   let small: i16 = 1
   let large: f32 = 16777216.0
   let rounded: f64 = small + large

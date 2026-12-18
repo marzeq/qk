@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:4:20
+   2 | let main() {
+   3 |   let a: f32 = 1.0
+   4 |   let result = a + 9007199254740993
+     |                    ^^^^^^^^^^^^^^^^
+   5 |   let _ = result
+   6 | }
+
+integer literal 9007199254740993 cannot be represented exactly as f32

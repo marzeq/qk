@@ -2963,21 +2963,33 @@ func (v *Validator) validateFloatLiteral(n *parser.FloatLiteralNode, target type
 }
 
 // promoteNumericOperands accounts for the value of an untyped integer when a
-// typed integer operand cannot represent it. The destination type is irrelevant.
+// typed numeric operand cannot represent it. The destination type is irrelevant.
 func promoteNumericOperands(left, right parser.ExpressionNode, pointerBits int) types.Type {
 	leftType, rightType := left.GetType(), right.GetType()
 	common := types.PromoteNumericForTarget(leftType, rightType, pointerBits)
 	var typed types.Type
 	var untyped parser.ExpressionNode
-	if _, ok := leftType.(types.UntypedInt); ok && types.IsInteger(rightType) && !types.IsUntyped(rightType) {
+	if _, ok := leftType.(types.UntypedInt); ok && types.IsNumeric(rightType) && !types.IsUntyped(rightType) {
 		typed, untyped = rightType, left
-	} else if _, ok := rightType.(types.UntypedInt); ok && types.IsInteger(leftType) && !types.IsUntyped(leftType) {
+	} else if _, ok := rightType.(types.UntypedInt); ok && types.IsNumeric(leftType) && !types.IsUntyped(leftType) {
 		typed, untyped = leftType, right
 	} else {
 		return common
 	}
 	value, ok := staticIntegerValue(untyped)
-	if !ok || integerLiteralFits(value.String(), typed, pointerBits) {
+	if !ok {
+		return common
+	}
+	if types.IsFloat(typed) {
+		if integerLiteralFitsFloat(value.String(), typed) {
+			return common
+		}
+		if types.CanCoerceForTarget(typed, types.PrimitiveF64, pointerBits) && integerLiteralFitsFloat(value.String(), types.PrimitiveF64) {
+			return types.PrimitiveF64
+		}
+		return common
+	}
+	if integerLiteralFits(value.String(), typed, pointerBits) {
 		return common
 	}
 	candidates := []types.PrimitiveType{types.PrimitiveI8, types.PrimitiveU8, types.PrimitiveI16, types.PrimitiveU16, types.PrimitiveI32, types.PrimitiveU32, types.PrimitiveI64, types.PrimitiveU64}
