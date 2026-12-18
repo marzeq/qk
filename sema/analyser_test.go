@@ -211,3 +211,26 @@ func TestOrderingRejectsIncompatibleNumericTypes(t *testing.T) {
 		})
 	}
 }
+
+func TestIntegerLiteralPromotionUsesTargetWidth(t *testing.T) {
+	for _, tc := range []struct {
+		bits    int
+		typed   types.Type
+		literal string
+		want    types.Type
+	}{
+		{32, types.PrimitiveIsz, "2147483648", types.PrimitiveI64},
+		{64, types.PrimitiveIsz, "2147483648", types.PrimitiveIsz},
+		{32, types.PrimitiveUsz, "4294967296", types.PrimitiveU64},
+		{64, types.PrimitiveUsz, "4294967296", types.PrimitiveUsz},
+		{64, types.PrimitiveU8, "-1", types.PrimitiveI16},
+	} {
+		typed := &parser.IdentifierNode{Type: tc.typed}
+		literal := &parser.IntegerLiteralNode{Value: tc.literal, Type: types.UntypedInt{}}
+		for _, operands := range [][2]parser.ExpressionNode{{typed, literal}, {literal, typed}} {
+			if got := promoteNumericOperands(operands[0], operands[1], tc.bits); !got.Equals(tc.want) {
+				t.Errorf("%v and %s on %d-bit target: got %v, want %v", tc.typed, tc.literal, tc.bits, got, tc.want)
+			}
+		}
+	}
+}

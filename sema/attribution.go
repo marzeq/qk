@@ -1098,7 +1098,7 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 			} else if n.Op == parser.BinaryOpSubtract && pointer1 && pointer2 && p1.Base.Equals(p2.Base) {
 				n.SetType(types.PrimitiveIsz)
 			} else if types.IsNumeric(t1) && types.IsNumeric(t2) {
-				got := types.PromoteNumericForTarget(t1, t2, a.analyser.pointerBits)
+				got := promoteNumericOperands(n.Operand1, n.Operand2, a.analyser.pointerBits)
 				if types.HasError(got) {
 					a.errorf(n, "incompatible types for binary operator: %v and %v", t1, t2)
 					n.SetType(types.ErrorType{})
@@ -1145,7 +1145,7 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 				break
 			}
 			if types.IsInteger(t1) && types.IsInteger(t2) {
-				got := types.PromoteNumericForTarget(t1, t2, a.analyser.pointerBits)
+				got := promoteNumericOperands(n.Operand1, n.Operand2, a.analyser.pointerBits)
 				if types.HasError(got) {
 					a.errorf(n, "incompatible integer types for bitwise operator: %v and %v", t1, t2)
 					n.SetType(types.ErrorType{})

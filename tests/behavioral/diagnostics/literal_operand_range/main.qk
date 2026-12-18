@@ -2,6 +2,6 @@ module main
 
 let main() {
   let a: i8 = 1
-  let sum: i16 = a + 256
+  let sum: i16 = a + 18446744073709551615
   let _ = sum
 }

@@ -2029,7 +2029,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				break
 			}
 
-			common := types.PromoteNumericForTarget(t1, t2, v.analyser.pointerBits)
+			common := promoteNumericOperands(n.Operand1, n.Operand2, v.analyser.pointerBits)
 			if types.HasError(common) {
 				v.errorf(n, "incompatible types for arithmetic: %v and %v", t1, t2)
 				break
@@ -2069,7 +2069,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				v.errorf(n, "bitwise operators require integer operands")
 				break
 			}
-			common := types.PromoteNumericForTarget(t1, t2, v.analyser.pointerBits)
+			common := promoteNumericOperands(n.Operand1, n.Operand2, v.analyser.pointerBits)
 			if types.HasError(common) {
 				v.errorf(n, "incompatible integer types for bitwise operation: %v and %v", t1, t2)
 				break
@@ -2084,7 +2084,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 			parser.BinaryOpNotEqual:
 
 			if types.IsNumeric(t1) && types.IsNumeric(t2) {
-				common := types.PromoteNumericForTarget(t1, t2, v.analyser.pointerBits)
+				common := promoteNumericOperands(n.Operand1, n.Operand2, v.analyser.pointerBits)
 				if types.HasError(common) {
 					v.errorf(n, "incompatible types for comparison: %v and %v", t1, t2)
 					break
@@ -2108,7 +2108,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				v.errorf(n, "ordering operators require numeric operands")
 				break
 			}
-			common := types.PromoteNumericForTarget(t1, t2, v.analyser.pointerBits)
+			common := promoteNumericOperands(n.Operand1, n.Operand2, v.analyser.pointerBits)
 			if types.HasError(common) {
 				v.errorf(n, "incompatible types for comparison: %v and %v", t1, t2)
 				break
@@ -2960,6 +2960,36 @@ func (v *Validator) validateFloatLiteral(n *parser.FloatLiteralNode, target type
 		return false
 	}
 	return true
+}
+
+// promoteNumericOperands accounts for the value of an untyped integer when a
+// typed integer operand cannot represent it. The destination type is irrelevant.
+func promoteNumericOperands(left, right parser.ExpressionNode, pointerBits int) types.Type {
+	leftType, rightType := left.GetType(), right.GetType()
+	common := types.PromoteNumericForTarget(leftType, rightType, pointerBits)
+	var typed types.Type
+	var untyped parser.ExpressionNode
+	if _, ok := leftType.(types.UntypedInt); ok && types.IsInteger(rightType) && !types.IsUntyped(rightType) {
+		typed, untyped = rightType, left
+	} else if _, ok := rightType.(types.UntypedInt); ok && types.IsInteger(leftType) && !types.IsUntyped(leftType) {
+		typed, untyped = leftType, right
+	} else {
+		return common
+	}
+	value, ok := staticIntegerValue(untyped)
+	if !ok || integerLiteralFits(value.String(), typed, pointerBits) {
+		return common
+	}
+	candidates := []types.PrimitiveType{types.PrimitiveI8, types.PrimitiveU8, types.PrimitiveI16, types.PrimitiveU16, types.PrimitiveI32, types.PrimitiveU32, types.PrimitiveI64, types.PrimitiveU64}
+	if types.IsUnsigned(typed) {
+		candidates = []types.PrimitiveType{types.PrimitiveU8, types.PrimitiveI8, types.PrimitiveU16, types.PrimitiveI16, types.PrimitiveU32, types.PrimitiveI32, types.PrimitiveU64, types.PrimitiveI64}
+	}
+	for _, candidate := range candidates {
+		if types.CanCoerceForTarget(typed, candidate, pointerBits) && integerLiteralFits(value.String(), candidate, pointerBits) {
+			return candidate
+		}
+	}
+	return common
 }
 
 func integerLiteralFits(text string, target types.Type, pointerBits int) bool {

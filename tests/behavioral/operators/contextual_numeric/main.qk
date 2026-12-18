@@ -20,7 +20,17 @@ let main() {
   let mixed: i16 = a + 1
   assert(mixed == -128)
   let explicit: i16 = a.(i16) + 256
-  assert(explicit == 383)
+  let promoted: i16 = a + 256
+  let reverse = 256 + a
+  assert(explicit == 383 && promoted == 383 && reverse == 383)
+  assert(a < 256)
+  let unsigned: u8 = 255
+  let unsigned_result: u16 = unsigned + 256
+  assert(unsigned_result == 511)
+  let signed_result: i16 = unsigned + -1
+  assert(signed_result == 254)
+  let unchanged: i16 = a + 1
+  assert(unchanged == -128)
   let literal: i16 = 127 + 1
   assert(literal == 128)
   let fa: f32 = 16777216.0
