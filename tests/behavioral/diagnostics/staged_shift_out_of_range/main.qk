@@ -1,0 +1,3 @@
+module main
+let shift(value: u8, count: u8): u8 = value << count
+let main() { let x = $shift(1, 8); let _ = x }

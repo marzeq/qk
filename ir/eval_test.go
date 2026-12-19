@@ -294,3 +294,28 @@ func TestEvaluatorIntegerToFloatRounding(t *testing.T) {
 		})
 	}
 }
+
+func TestShiftCountUsesTargetWidth(t *testing.T) {
+	for _, tc := range []struct {
+		triple string
+		typ    types.Type
+		count  string
+		valid  bool
+	}{
+		{"i386-linux", types.PrimitiveIsz, "31", true},
+		{"i386-linux", types.PrimitiveIsz, "32", false},
+		{"x86_64-linux", types.PrimitiveIsz, "32", true},
+		{"x86_64-linux", types.PrimitiveUsz, "64", false},
+		{"x86_64-linux", types.PrimitiveU8, "-1", false},
+		{"x86_64-linux", types.PrimitiveU8, "18446744073709551615", false},
+	} {
+		count, ok := new(big.Int).SetString(tc.count, 10)
+		if !ok {
+			t.Fatal(tc.count)
+		}
+		err := NewEvaluatorForTarget(tc.triple).checkShiftCount(count, tc.typ)
+		if (err == nil) != tc.valid {
+			t.Errorf("%s %v shift %s: %v", tc.triple, tc.typ, tc.count, err)
+		}
+	}
+}

@@ -908,7 +908,11 @@ func (e *Emitter) ShiftLeftEmit(out *strings.Builder, s ir.ShiftLeft) {
 
 func (e *Emitter) ShiftRightEmit(out *strings.Builder, s ir.ShiftRight) {
 	op := "ashr"
-	if types.IsUnsigned(s.Left.Type) {
+	leftType := types.Underlying(s.Left.Type)
+	if flags, ok := leftType.(types.FlagsType); ok {
+		leftType = flags.Underlying
+	}
+	if types.IsUnsigned(leftType) {
 		op = "lshr"
 	}
 	fmt.Fprintf(out, "%s = %s %s %s, %s", e.ValueIDEmit(s.Dest), op, e.TypeEmit(s.Left.Type), e.OperandEmit(s.Left), e.OperandEmit(s.Right))

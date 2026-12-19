@@ -4195,14 +4195,53 @@ func (g *Generator) emitBinaryOperation(op parser.BinaryOpKind, left, right ir.O
 	case parser.BinaryOpBitwiseXor:
 		g.Emit(ir.BitwiseXor{Dest: dst, Left: left, Right: right})
 	case parser.BinaryOpShiftLeft:
+		right = g.checkedShiftCount(left, right)
 		g.Emit(ir.ShiftLeft{Dest: dst, Left: left, Right: right})
 	case parser.BinaryOpShiftRight:
+		right = g.checkedShiftCount(left, right)
 		g.Emit(ir.ShiftRight{Dest: dst, Left: left, Right: right})
 	default:
 		panic(fmt.Sprintf("todo: generate binary expr for op %s", op))
 	}
 
 	return ir.ValueOperand(dst, resultType)
+}
+
+// checkedShiftCount checks before narrowing the count to the LLVM operand
+// width. Sizeof is evaluated for the selected target, including isz and usz.
+func (g *Generator) checkedShiftCount(left, count ir.Operand) ir.Operand {
+	size := g.currentFunction.NewValueOfType(types.PrimitiveUsz)
+	g.Emit(ir.Sizeof{Dest: size, Type: left.Type})
+	width := g.currentFunction.NewValueOfType(types.PrimitiveUsz)
+	g.Emit(ir.Mul{Dest: width, Left: ir.ValueOperand(size, types.PrimitiveUsz), Right: ir.IntConstOperand("8", types.PrimitiveUsz)})
+	countWidth := g.currentFunction.NewValueOfType(count.Type)
+	g.Emit(ir.Cast{Dest: countWidth, From: ir.ValueOperand(width, types.PrimitiveUsz), To: count.Type})
+	below := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+	g.Emit(ir.CmpLt{Dest: below, Left: count, Right: ir.ValueOperand(countWidth, count.Type)})
+	valid := ir.ValueOperand(below, types.PrimitiveBool)
+	if types.IsSigned(count.Type) {
+		nonnegative := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+		g.Emit(ir.CmpGe{Dest: nonnegative, Left: count, Right: ir.IntConstOperand("0", count.Type)})
+		both := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+		g.Emit(ir.LogicalAnd{Dest: both, Left: valid, Right: ir.ValueOperand(nonnegative, types.PrimitiveBool)})
+		valid = ir.ValueOperand(both, types.PrimitiveBool)
+	}
+	validBlock := g.currentFunction.NewBlock("shift.valid")
+	panicBlock := g.currentFunction.NewBlock("shift.panic")
+	g.Emit(ir.Branch{Cond: valid, Then: validBlock.ID, Else: panicBlock.ID})
+	g.currentBlock = panicBlock
+	g.emitRuntimePanic("shift count out of range")
+	g.currentBlock = validBlock
+	shiftType := left.Type
+	if flags, ok := types.Underlying(left.Type).(types.FlagsType); ok {
+		shiftType = flags.Underlying
+	}
+	if !count.Type.Equals(shiftType) {
+		converted := g.currentFunction.NewValueOfType(shiftType)
+		g.Emit(ir.Cast{Dest: converted, From: count, To: shiftType})
+		count = ir.ValueOperand(converted, shiftType)
+	}
+	return count
 }
 
 func (g *Generator) emitIntegerZeroCheck(divisor ir.Operand, message string) {

@@ -275,7 +275,11 @@ func EvalInteger(value *big.Int, typ types.Type) EvalValue {
 // Typed integer operations in IR have the same fixed-width representation as
 // the generated machine code. Untyped literals retain arbitrary precision.
 func (e *Evaluator) integer(value *big.Int, typ types.Type) EvalValue {
-	primitive, ok := types.Underlying(typ).(types.PrimitiveType)
+	representation := types.Underlying(typ)
+	if flags, ok := representation.(types.FlagsType); ok {
+		representation = flags.Underlying
+	}
+	primitive, ok := representation.(types.PrimitiveType)
 	if !ok {
 		return EvalInteger(value, typ)
 	}
@@ -297,7 +301,7 @@ func (e *Evaluator) integer(value *big.Int, typ types.Type) EvalValue {
 	}
 	modulus := new(big.Int).Lsh(big.NewInt(1), uint(bits))
 	wrapped := new(big.Int).Mod(value, modulus)
-	if types.IsSigned(typ) && wrapped.Bit(bits-1) != 0 {
+	if types.IsSigned(primitive) && wrapped.Bit(bits-1) != 0 {
 		wrapped.Sub(wrapped, modulus)
 	}
 	return EvalInteger(wrapped, typ)
@@ -741,8 +745,8 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 				if err != nil {
 					return EvalValue{}, err
 				}
-				if !right.IsUint64() {
-					return EvalValue{}, fmt.Errorf("invalid compile-time shift amount")
+				if err := e.checkShiftCount(right, instruction.Left.Type); err != nil {
+					return EvalValue{}, err
 				}
 				frame.values[instruction.Dest] = e.integer(new(big.Int).Lsh(left, uint(right.Uint64())), frame.function.ValueType(instruction.Dest))
 			case ShiftRight:
@@ -750,8 +754,8 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 				if err != nil {
 					return EvalValue{}, err
 				}
-				if !right.IsUint64() {
-					return EvalValue{}, fmt.Errorf("invalid compile-time shift amount")
+				if err := e.checkShiftCount(right, instruction.Left.Type); err != nil {
+					return EvalValue{}, err
 				}
 				frame.values[instruction.Dest] = e.integer(new(big.Int).Rsh(left, uint(right.Uint64())), frame.function.ValueType(instruction.Dest))
 			case BitwiseNot:
@@ -2059,6 +2063,17 @@ func reinterpretEvalValue(value EvalValue, target types.Type) (EvalValue, error)
 	}
 	value.Type = target
 	return value, nil
+}
+
+func (e *Evaluator) checkShiftCount(count *big.Int, leftType types.Type) error {
+	size, _, err := qktarget.LayoutOf(leftType, e.TargetTriple)
+	if err != nil {
+		return err
+	}
+	if !count.IsUint64() || count.Uint64() >= uint64(size)*8 {
+		return fmt.Errorf("shift count out of range")
+	}
+	return nil
 }
 
 func (e *Evaluator) integerOperands(left, right Operand, frame *evalFrame) (*big.Int, *big.Int, error) {

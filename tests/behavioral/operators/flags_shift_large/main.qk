@@ -1,0 +1,8 @@
+module main
+let Mask = flags(u8) { First }
+let main() {
+  let value: Mask = .First
+  let count: i64 = 256
+  let result = value << count
+  let _ = result
+}

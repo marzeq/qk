@@ -1,0 +1,23 @@
+module main
+
+let Mask = flags(u8) { First }
+let shift(value: u8, count: u8): u8 = value << count
+let flags_shift(value: Mask, count: i32): Mask = value >> count
+let main() {
+  let value: u8 = 1
+  let zero: u8 = 0
+  let last: u8 = 7
+  assert(value << zero == 1)
+  assert(value << last == 128)
+  let negative: i8 = -128
+  let count: i8 = 7
+  assert(negative >> count == -1)
+  let staged: u8 = $shift(1, 7)
+  assert(staged == 128)
+  let mask: Mask = 128.(u8).(Mask)
+  assert(flags_shift(mask, 7).(u8) == 1)
+  let direct: Mask = mask >> 7
+  assert(direct.(u8) == 1)
+  let staged_flags: Mask = $flags_shift(128.(u8).(Mask), 7)
+  assert(staged_flags.(u8) == 1)
+}

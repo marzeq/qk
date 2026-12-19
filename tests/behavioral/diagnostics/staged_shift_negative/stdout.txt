@@ -1,0 +1,8 @@
+Error: <CASE>/main.qk:3:22
+   1 | module main
+   2 | let shift(value: i8, count: i8): i8 = value >> count
+   3 | let main() { let x = $shift(1, -1); let _ = x }
+     |                      ^^^^^^^^^^^^^
+   4 | 
+
+in compile-time call to shift: in compile-time call to __qk_panic: compile-time panic: shift count out of range

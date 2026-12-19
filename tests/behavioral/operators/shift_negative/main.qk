@@ -1,0 +1,7 @@
+module main
+let main() {
+  let value: i8 = 1
+  let count: i8 = -1
+  let result = value << count
+  let _ = result
+}

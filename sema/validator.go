@@ -2058,6 +2058,8 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				if n.Op == parser.BinaryOpShiftLeft || n.Op == parser.BinaryOpShiftRight {
 					if !types.IsInteger(t2) {
 						v.errorf(n, "flags shift count must be an integer")
+					} else if types.IsUntyped(t2) {
+						n.Operand2 = v.validateExprWithExpected(n.Operand2, types.PrimitiveIsz)
 					}
 				} else if !t1.Equals(t2) {
 					v.errorf(n, "flags bitwise operands must have the same type")
@@ -3285,6 +3287,14 @@ func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expecte
 			n.Operand1 = v.validateExprWithExpected(n.Operand1, expected)
 			if n.Op == parser.BinaryOpShiftLeft || n.Op == parser.BinaryOpShiftRight {
 				v.validateExpr(n.Operand2)
+				if !types.HasError(n.Operand2.GetType()) && !types.IsInteger(n.Operand2.GetType()) {
+					v.errorf(n, "flags shift count must be an integer")
+					n.SetType(types.ErrorType{})
+					return n
+				}
+				if types.IsUntyped(n.Operand2.GetType()) {
+					n.Operand2 = v.validateExprWithExpected(n.Operand2, types.PrimitiveIsz)
+				}
 			} else {
 				n.Operand2 = v.validateExprWithExpected(n.Operand2, expected)
 			}
