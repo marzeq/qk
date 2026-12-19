@@ -1907,6 +1907,8 @@ func (g *Generator) generateIndexExpr(node *parser.IndexExprNode) ir.Operand {
 
 func (g *Generator) generateIndexAddress(node *parser.IndexExprNode) ir.Operand {
 	var base ir.Operand
+	var length ir.Operand
+	checked := false
 	arrayObject := false
 	switch subjectType := types.Underlying(node.Subject.GetType()).(type) {
 	case types.SliceType:
@@ -1924,10 +1926,18 @@ func (g *Generator) generateIndexAddress(node *parser.IndexExprNode) ir.Operand 
 			Ptr:  ir.ValueOperand(dataPtrPtrID, types.PointerType{Base: types.PointerType{Base: subjectType.Base}}),
 		})
 		base = ir.ValueOperand(dataPtrID, types.PointerType{Base: subjectType.Base})
+		lengthPtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: types.PrimitiveUsz})
+		g.Emit(ir.FieldAddress{Dest: lengthPtrID, Base: slicePtr, Field: "1"})
+		lengthID := g.currentFunction.NewValueOfType(types.PrimitiveUsz)
+		g.Emit(ir.LoadPtr{Dest: lengthID, Ptr: ir.ValueOperand(lengthPtrID, types.PointerType{Base: types.PrimitiveUsz})})
+		length = ir.ValueOperand(lengthID, types.PrimitiveUsz)
+		checked = true
 
 	case types.ArrayType:
 		base = g.generateAddressOfExpr(node.Subject)
 		arrayObject = true
+		length = ir.IntConstOperand(strconv.Itoa(subjectType.Length), types.PrimitiveUsz)
+		checked = true
 
 	case types.PointerType:
 		base = g.GenerateExpr(node.Subject)
@@ -1937,6 +1947,9 @@ func (g *Generator) generateIndexAddress(node *parser.IndexExprNode) ir.Operand 
 	}
 
 	index := g.GenerateExpr(node.Index)
+	if checked {
+		g.emitIndexBoundsCheck(index, length)
+	}
 	elementPtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: node.GetType()})
 	g.Emit(ir.ElementAddress{
 		Dest:        elementPtrID,
@@ -1946,6 +1959,37 @@ func (g *Generator) generateIndexAddress(node *parser.IndexExprNode) ir.Operand 
 		ArrayObject: arrayObject,
 	})
 	return ir.ValueOperand(elementPtrID, types.PointerType{Base: node.GetType()})
+}
+
+func (g *Generator) emitIndexBoundsCheck(index, length ir.Operand) {
+	// Widen to u64 before comparing, so a wide index cannot wrap to the
+	// target's pointer width and a narrow index cannot truncate the length.
+	toU64 := func(value ir.Operand) ir.Operand {
+		if value.Type.Equals(types.PrimitiveU64) {
+			return value
+		}
+		id := g.currentFunction.NewValueOfType(types.PrimitiveU64)
+		g.Emit(ir.Cast{Dest: id, From: value, To: types.PrimitiveU64})
+		return ir.ValueOperand(id, types.PrimitiveU64)
+	}
+	wideIndex := toU64(index)
+	wideLength := toU64(length)
+	outOfRange := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+	g.Emit(ir.CmpGe{Dest: outOfRange, Left: wideIndex, Right: wideLength})
+	invalid := ir.ValueOperand(outOfRange, types.PrimitiveBool)
+	if types.IsSigned(index.Type) {
+		negative := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+		g.Emit(ir.CmpLt{Dest: negative, Left: index, Right: ir.IntConstOperand("0", index.Type)})
+		either := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+		g.Emit(ir.LogicalOr{Dest: either, Left: invalid, Right: ir.ValueOperand(negative, types.PrimitiveBool)})
+		invalid = ir.ValueOperand(either, types.PrimitiveBool)
+	}
+	panicBlock := g.currentFunction.NewBlock("index.bounds.panic")
+	validBlock := g.currentFunction.NewBlock("index.bounds.valid")
+	g.Emit(ir.Branch{Cond: invalid, Then: panicBlock.ID, Else: validBlock.ID})
+	g.currentBlock = panicBlock
+	g.emitRuntimePanic("index out of bounds")
+	g.currentBlock = validBlock
 }
 
 func (g *Generator) generateSliceExpr(node *parser.SliceExprNode) ir.Operand {

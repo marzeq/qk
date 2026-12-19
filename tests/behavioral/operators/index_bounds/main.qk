@@ -1,0 +1,33 @@
+module main
+
+let change_view(view: *mut []mut i32, replacement: []mut i32): usz {
+  view.* = replacement
+  return 1
+}
+
+let staged(): i32 {
+  let values: [2]i32 = [10, 20]
+  let slice = values[0:2]
+  let i: u8 = 1
+  return slice[i] + values[i]
+}
+
+let main() {
+  let mut values: [2]i32 = [10, 20]
+  let slice: []mut i32 = values[:]
+  let i: i8 = 1
+  assert(values[i] == 20 && slice[i] == 20)
+  slice[i] = 21
+  values[i] += 1
+  assert(values[i] == 22)
+  let mut other: [2]i32 = [30, 40]
+  let mut current: []mut i32 = values[:]
+  assert(current[change_view(current.&mut, other[:])] == 22)
+  assert(current[1] == 40)
+  let pointer = values[0].&
+  assert(pointer[i] == 22)
+  let large: [256]i32 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7]
+  let last: u8 = 255
+  assert(large[last] == 7)
+  assert($staged() == 40)
+}

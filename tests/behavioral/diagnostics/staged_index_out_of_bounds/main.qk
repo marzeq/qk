@@ -1,0 +1,7 @@
+module main
+let get(index: usz): i32 {
+  let values: [2]i32 = [10, 20]
+  let slice = values[0:1]
+  return slice[index]
+}
+let main() { let x = $get(1); let _ = x }

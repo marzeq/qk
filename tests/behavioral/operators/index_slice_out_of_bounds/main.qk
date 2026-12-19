@@ -1,0 +1,7 @@
+module main
+let main() {
+  let values: [2]i32 = [10, 20]
+  let slice = values[0:1]
+  let index: usz = 1
+  let _ = slice[index]
+}
