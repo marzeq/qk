@@ -1091,7 +1091,7 @@ func (v *Validator) reportInconsistentExpressionResults(candidates []returnTypeC
 		if _, ok := candidate.ty.(types.UntypedNil); ok && candidate.ty.CanCoerceTo(current) {
 			continue
 		}
-		if common, ok := commonPointerType(current, candidate.ty); ok {
+		if common, ok := commonPointerOrSliceType(current, candidate.ty); ok {
 			current = common
 			continue
 		}
@@ -1110,18 +1110,25 @@ func (v *Validator) reportInconsistentExpressionResults(candidates []returnTypeC
 	}
 }
 
-// commonPointerType chooses one of the source pointer types only when the
-// other pointer can be implicitly converted to it without changing storage.
-func commonPointerType(left, right types.Type) (types.Type, bool) {
-	l, leftPointer := left.(types.PointerType)
-	r, rightPointer := right.(types.PointerType)
-	if !leftPointer || !rightPointer {
+// Select an existing pointer or slice type when the other operand can be
+// implicitly converted to it without changing the referenced storage.
+func commonPointerOrSliceType(left, right types.Type) (types.Type, bool) {
+	switch left.(type) {
+	case types.PointerType:
+		if _, ok := right.(types.PointerType); !ok {
+			return nil, false
+		}
+	case types.SliceType:
+		if _, ok := right.(types.SliceType); !ok {
+			return nil, false
+		}
+	default:
 		return nil, false
 	}
-	if l.CanCoerceTo(r) {
+	if left.CanCoerceTo(right) {
 		return right, true
 	}
-	if r.CanCoerceTo(l) {
+	if right.CanCoerceTo(left) {
 		return left, true
 	}
 	return nil, false

@@ -1,0 +1,21 @@
+module main
+
+let choose(flag: bool, m: []mut i32, i: []i32) = if flag { m } else { i }
+let choose_return(flag: bool, m: []mut i32, i: []i32) { if flag { return m }; return i }
+let check(flag: bool): bool {
+  let mut data: [2]i32 = [1, 2]
+  let m: []mut i32 = data[:]
+  let i: []i32 = m
+  let first = if flag { m } else { i }
+  let reversed = if flag { i } else { m }
+  let nested = if flag { if flag { m } else { i } } else { m }
+  let matched = match flag { true => m, false => i }
+  let expected: []i32 = first
+  return len(first) == 2 && first[0] == 1 && reversed[1] == 2 &&
+    nested[0] == 1 && matched[1] == 2 && expected[0] == 1 &&
+    choose(true, m, i)[1] == 2 && choose_return(false, m, i)[0] == 1
+}
+let main() {
+  assert(check(true) && check(false))
+  assert($check(true) && $check(false))
+}

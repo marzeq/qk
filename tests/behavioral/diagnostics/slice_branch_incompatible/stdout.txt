@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:7:35
+   5 |   let m: []mut i32 = a[:]
+   6 |   let i: []i64 = b[:]
+   7 |   let result = if true { m } else { i }
+     |                                   ^^^^^
+   8 |   let _ = result
+   9 | }
+
+inconsistent if expression branch types: expected []mut i32, got []i64

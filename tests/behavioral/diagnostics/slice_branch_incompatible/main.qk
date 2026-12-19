@@ -1,0 +1,9 @@
+module main
+let main() {
+  let mut a: [1]i32 = [1]
+  let b: [1]i64 = [1]
+  let m: []mut i32 = a[:]
+  let i: []i64 = b[:]
+  let result = if true { m } else { i }
+  let _ = result
+}

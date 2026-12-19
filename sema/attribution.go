@@ -2155,7 +2155,7 @@ func (a *Attributor) mergeReturnTypes(candidates []returnTypeCandidate, diagnost
 		if _, ok := candidate.ty.(types.UntypedNil); ok && candidate.ty.CanCoerceTo(current) {
 			continue
 		}
-		if common, ok := commonPointerType(current, candidate.ty); ok {
+		if common, ok := commonPointerOrSliceType(current, candidate.ty); ok {
 			current = common
 			continue
 		}

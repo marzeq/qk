@@ -1,0 +1,8 @@
+module main
+let main() {
+  let mut data: [1]i32 = [1]
+  let m: []mut i32 = data[:]
+  let i: []i32 = m
+  let mut result = if true { m } else { i }
+  result[0] = 2
+}
