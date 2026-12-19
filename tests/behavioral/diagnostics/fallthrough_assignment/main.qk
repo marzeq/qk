@@ -1,0 +1,6 @@
+module main
+let incomplete(flag: bool): i32 {
+  let mut x: i32 = 0
+  x = if flag { return 1 } else { 2 }
+}
+let main() {}

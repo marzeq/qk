@@ -1,0 +1,42 @@
+module main
+let mut global: i32 = 0
+let Box = struct { value: i32 }
+
+let local(flag: bool): i32 {
+  let mut x: i32 = 0
+  x = if flag { return 1 } else { return 2 }
+}
+let global_assignment(flag: bool): i32 {
+  global = if flag { return 3 } else { return 4 }
+}
+let indexed(flag: bool): i32 {
+  let mut data: [1]i32 = [0]
+  data[0] = if flag { return 5 } else { return 6 }
+}
+let field(flag: bool): i32 {
+  let mut box = Box.{value = 0}
+  box.value = if flag { return 7 } else { return 8 }
+}
+let pointer(flag: bool): i32 {
+  let mut x: i32 = 0
+  let p = x.&mut
+  p.* = if flag { return 9 } else { return 10 }
+}
+let discard(flag: bool): i32 {
+  _ = if flag { return 11 } else { return 12 }
+}
+let partial(flag: bool): i32 {
+  let mut x: i32 = 0
+  x = if flag { return 15 } else { 16 }
+  return x
+}
+let main() {
+  assert(local(true) == 1 && local(false) == 2)
+  assert(global_assignment(true) == 3 && global_assignment(false) == 4)
+  assert(indexed(true) == 5 && indexed(false) == 6)
+  assert(field(true) == 7 && field(false) == 8)
+  assert(pointer(true) == 9 && pointer(false) == 10)
+  assert(discard(true) == 11 && discard(false) == 12)
+  assert(partial(true) == 15 && partial(false) == 16)
+  assert($local(true) == 1 && $indexed(false) == 6)
+}

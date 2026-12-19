@@ -613,7 +613,11 @@ func (v *Validator) validateAssignment(n *parser.AssignmentNode) {
 		return
 	}
 	if id, ok := n.Assignee.(*parser.IdentifierNode); ok && id.Name == "_" {
-		v.validateValueExpr(n.Value)
+		if parser.NodeFallsThrough(n.Value) {
+			v.validateValueExpr(n.Value)
+		} else {
+			v.validateExpr(n.Value)
+		}
 		return
 	}
 	if field, ok := n.Assignee.(*parser.FieldAccessNode); ok && field.IsFlagTest {

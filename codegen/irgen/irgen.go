@@ -1072,6 +1072,9 @@ func (g *Generator) generateAssignment(node *parser.AssignmentNode) {
 	}
 	if len(node.Assignees) > 0 {
 		bundle := g.GenerateExpr(node.Value)
+		if g.currentBlockHasTerminator() {
+			return
+		}
 		result := bundle.Type.(types.MultipleReturnType)
 		for i, target := range node.Assignees {
 			if id, ok := target.(*parser.IdentifierNode); ok && id.Name == "_" {
@@ -1105,6 +1108,9 @@ func (g *Generator) generateAssignment(node *parser.AssignmentNode) {
 		if !ok {
 			global := g.globalNameForIdentifier(n)
 			rhs := g.GenerateExpr(node.Value)
+			if g.currentBlockHasTerminator() {
+				return
+			}
 			g.Emit(ir.StoreGlobal{Name: global, Value: rhs})
 			return
 		}
@@ -1115,6 +1121,9 @@ func (g *Generator) generateAssignment(node *parser.AssignmentNode) {
 		}
 
 		rhs := g.GenerateExpr(node.Value)
+		if g.currentBlockHasTerminator() {
+			return
+		}
 		g.Emit(ir.Store{Slot: slot, Value: rhs})
 
 	case *parser.UnaryOpNode:
@@ -1122,6 +1131,9 @@ func (g *Generator) generateAssignment(node *parser.AssignmentNode) {
 		case parser.UnaryOpDereference:
 			ptr := g.GenerateExpr(n.Operand)
 			value := g.GenerateExpr(node.Value)
+			if g.currentBlockHasTerminator() {
+				return
+			}
 
 			g.Emit(ir.StorePtr{
 				Ptr:   ptr,
@@ -1140,6 +1152,9 @@ func (g *Generator) generateAssignment(node *parser.AssignmentNode) {
 			Field: n.Field.Name,
 		})
 		value := g.GenerateExpr(node.Value)
+		if g.currentBlockHasTerminator() {
+			return
+		}
 		g.Emit(ir.StorePtr{
 			Ptr:   ir.ValueOperand(fieldPtrID, types.PointerType{Base: n.GetType()}),
 			Value: value,
@@ -1148,6 +1163,9 @@ func (g *Generator) generateAssignment(node *parser.AssignmentNode) {
 	case *parser.IndexExprNode:
 		elementPtr := g.generateIndexAddress(n)
 		value := g.GenerateExpr(node.Value)
+		if g.currentBlockHasTerminator() {
+			return
+		}
 		g.Emit(ir.StorePtr{
 			Ptr:   elementPtr,
 			Value: value,
@@ -1165,6 +1183,9 @@ func (g *Generator) generateFlagMemberAssignment(field *parser.FieldAccessNode, 
 	current := ir.ValueOperand(currentID, field.FlagType)
 	mask := ir.IntConstOperand(field.FlagValue, field.FlagType)
 	condition := g.GenerateExpr(rhs)
+	if g.currentBlockHasTerminator() {
+		return
+	}
 	setBlock := g.currentFunction.NewBlock("flags.set")
 	clearBlock := g.currentFunction.NewBlock("flags.clear")
 	mergeBlock := g.currentFunction.NewBlock("flags.assign.merge")
