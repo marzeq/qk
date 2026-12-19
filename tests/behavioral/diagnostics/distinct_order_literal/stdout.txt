@@ -1,0 +1,8 @@
+Error: <CASE>/main.qk:3:21
+   1 | module main
+   2 | let Count = distinct(i32)
+   3 | let main() { assert(1.(Count) < 2) }
+     |                     ^^^^^^^^^^^^^
+   4 | 
+
+distinct numeric values can only be ordered with the same type

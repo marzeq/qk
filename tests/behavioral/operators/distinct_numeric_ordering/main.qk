@@ -1,0 +1,23 @@
+module main
+let Count = distinct(i32)
+let Amount = distinct(u64)
+let Measure = distinct(f32)
+let Wide = distinct(f64)
+
+let check(): bool {
+  let a = 1.(Count)
+  let b = 2.(Count)
+  let high = 18446744073709551615.(Amount)
+  let low = 1.(Amount)
+  let x = 1.0.(Measure)
+  let y = 2.0.(Measure)
+  let w = 1.0.(Wide)
+  let zero: f32 = 0.0
+  let nan = (zero / zero).(Measure)
+  return a < b && a <= b && b > a && b >= a && a <= a && a >= a &&
+    high > low && low < high && high >= low && low <= high &&
+    x < y && x <= y && y > x && y >= x && x <= x && x >= x &&
+    !(nan < x) && !(nan <= x) && !(nan > x) && !(nan >= x) &&
+    w < 2.0.(Wide) && w <= w && 2.0.(Wide) > w && w >= w
+}
+let main() { assert(check()); assert($check()) }

@@ -2185,6 +2185,13 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 			parser.BinaryOpGreater,
 			parser.BinaryOpGreaterEqual:
 
+			if isDistinctNumeric(t1) || isDistinctNumeric(t2) {
+				if !t1.Equals(t2) {
+					v.errorf(n, "distinct numeric values can only be ordered with the same type")
+					n.SetType(types.ErrorType{})
+				}
+				break
+			}
 			if !types.IsNumeric(t1) || !types.IsNumeric(t2) {
 				v.errorf(n, "ordering operators require numeric operands")
 				break

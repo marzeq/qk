@@ -1,0 +1,8 @@
+Error: <CASE>/main.qk:3:21
+   1 | module main
+   2 | let Measure = distinct(f32)
+   3 | let main() { assert(1.0.(Measure) > 1.0.(f32)) }
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   4 | 
+
+cannot compare values of types ..Measure and f32

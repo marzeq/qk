@@ -848,7 +848,7 @@ func (e *Emitter) CmpNeEmit(out *strings.Builder, c ir.CmpNe) {
 
 func (e *Emitter) CmpLtEmit(out *strings.Builder, c ir.CmpLt) {
 	instr := "icmp slt"
-	if types.IsFloat(c.Left.Type) {
+	if types.IsFloat(types.Underlying(c.Left.Type)) {
 		instr = "fcmp olt"
 	} else if types.IsUnsigned(c.Left.Type) {
 		instr = "icmp ult"
@@ -858,7 +858,7 @@ func (e *Emitter) CmpLtEmit(out *strings.Builder, c ir.CmpLt) {
 
 func (e *Emitter) CmpGtEmit(out *strings.Builder, c ir.CmpGt) {
 	instr := "icmp sgt"
-	if types.IsFloat(c.Left.Type) {
+	if types.IsFloat(types.Underlying(c.Left.Type)) {
 		instr = "fcmp ogt"
 	} else if types.IsUnsigned(c.Left.Type) {
 		instr = "icmp ugt"
@@ -868,7 +868,7 @@ func (e *Emitter) CmpGtEmit(out *strings.Builder, c ir.CmpGt) {
 
 func (e *Emitter) CmpLeEmit(out *strings.Builder, c ir.CmpLe) {
 	instr := "icmp sle"
-	if types.IsFloat(c.Left.Type) {
+	if types.IsFloat(types.Underlying(c.Left.Type)) {
 		instr = "fcmp ole"
 	} else if types.IsUnsigned(c.Left.Type) {
 		instr = "icmp ule"
@@ -878,7 +878,7 @@ func (e *Emitter) CmpLeEmit(out *strings.Builder, c ir.CmpLe) {
 
 func (e *Emitter) CmpGeEmit(out *strings.Builder, c ir.CmpGe) {
 	instr := "icmp sge"
-	if types.IsFloat(c.Left.Type) {
+	if types.IsFloat(types.Underlying(c.Left.Type)) {
 		instr = "fcmp oge"
 	} else if types.IsUnsigned(c.Left.Type) {
 		instr = "icmp uge"

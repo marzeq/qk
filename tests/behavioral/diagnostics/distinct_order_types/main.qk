@@ -1,0 +1,4 @@
+module main
+let Count = distinct(i32)
+let Other = distinct(i32)
+let main() { assert(1.(Count) <= 1.(Other)) }
