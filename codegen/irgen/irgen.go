@@ -2848,9 +2848,13 @@ func (g *Generator) generateTaggedUnionConstructor(node *parser.FunctionCallNode
 		for i, field := range variant.Fields {
 			fieldPtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: field.R})
 			g.Emit(ir.FieldAddress{Dest: fieldPtrID, Base: variantPtr, Field: field.L})
+			value := g.GenerateExpr(node.Args[i])
+			if g.currentBlockHasTerminator() {
+				return ir.ZeroConstOperand(node.GetType())
+			}
 			g.Emit(ir.StorePtr{
 				Ptr:   ir.ValueOperand(fieldPtrID, types.PointerType{Base: field.R}),
-				Value: g.GenerateExpr(node.Args[i]),
+				Value: value,
 			})
 		}
 	}
@@ -3160,6 +3164,9 @@ func (g *Generator) generateViewLiteral(node *parser.SliceLiteralNode, sliceType
 			fieldPtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: sliceType.Base})
 			g.Emit(ir.FieldAddress{Dest: fieldPtrID, Base: bufferPtr, Field: fmt.Sprintf("%d", i)})
 			value := g.GenerateExpr(element)
+			if g.currentBlockHasTerminator() {
+				return ir.ZeroConstOperand(targetType)
+			}
 			g.Emit(ir.StorePtr{Ptr: ir.ValueOperand(fieldPtrID, types.PointerType{Base: sliceType.Base}), Value: value})
 		}
 
@@ -3497,12 +3504,18 @@ func (g *Generator) generateFunctionCallExpr(node *parser.FunctionCallNode, sour
 	}
 	if node.Symbol != nil && node.Symbol.DefinitionModule == "" && node.Symbol.Name == "assert" {
 		condition := g.GenerateExpr(node.Args[0])
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 		stringType := types.StrType()
 		expression := g.generateStringLiteralExpr(&parser.StringLiteralNode{Value: g.sourceCallName(node.Args[0]), Type: stringType})
 		message := g.generateStringLiteralExpr(&parser.StringLiteralNode{Value: "", Type: stringType})
 		hasMessage := len(node.Args) == 2
 		if hasMessage {
 			message = g.GenerateExpr(node.Args[1])
+			if g.currentBlockHasTerminator() {
+				return ir.ZeroConstOperand(node.GetType())
+			}
 		}
 		signature := ir.FunctionSignature{ParamTypes: []types.Type{types.PrimitiveBool, stringType, stringType, types.PrimitiveBool}, ReturnType: types.PrimitiveVoid}
 		g.addExternForCall("__qk_assert", signature, "", true)
@@ -3525,6 +3538,9 @@ func (g *Generator) generateFunctionCallExpr(node *parser.FunctionCallNode, sour
 	var callee *ir.Operand
 	if node.Symbol == nil {
 		value := g.GenerateExpr(node.Callee)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 		callee = &value
 	}
 	args := make([]ir.Operand, 0, len(node.Args))
@@ -3556,6 +3572,9 @@ func (g *Generator) generateFunctionCallExpr(node *parser.FunctionCallNode, sour
 				for i, arg := range node.Args[:node.TypedVariadicStart] {
 					if _, specialized := constants[i]; !specialized {
 						args = append(args, g.GenerateExpr(arg))
+						if g.currentBlockHasTerminator() {
+							return ir.ZeroConstOperand(node.GetType())
+						}
 					}
 				}
 				args = append(args, elements...)
@@ -3571,18 +3590,30 @@ func (g *Generator) generateFunctionCallExpr(node *parser.FunctionCallNode, sour
 					}
 				}
 				args = append(args, g.GenerateExpr(arg))
+				if g.currentBlockHasTerminator() {
+					return ir.ZeroConstOperand(node.GetType())
+				}
 			}
 		}
 	} else if !typedVariadicWrapper && node.TypedVariadic {
 		for _, arg := range node.Args[:node.TypedVariadicStart] {
 			args = append(args, g.GenerateExpr(arg))
+			if g.currentBlockHasTerminator() {
+				return ir.ZeroConstOperand(node.GetType())
+			}
 		}
 		if node.VariadicExpansion {
 			args = append(args, g.GenerateExpr(node.Args[node.TypedVariadicStart]))
+			if g.currentBlockHasTerminator() {
+				return ir.ZeroConstOperand(node.GetType())
+			}
 		} else {
 			sliceType := node.TypedVariadicSlice
 			packed := &parser.SliceLiteralNode{Elements: append([]parser.ExpressionNode(nil), node.Args[node.TypedVariadicStart:]...), Type: sliceType, Loc: node.Loc}
 			args = append(args, g.generateSliceLiteralExpr(packed))
+			if g.currentBlockHasTerminator() {
+				return ir.ZeroConstOperand(node.GetType())
+			}
 		}
 	} else {
 		for i, arg := range node.Args {
@@ -3593,11 +3624,17 @@ func (g *Generator) generateFunctionCallExpr(node *parser.FunctionCallNode, sour
 							compileTimeArgs = make(map[int]ir.Operand)
 						}
 						compileTimeArgs[i] = g.GenerateExpr(arg)
+						if g.currentBlockHasTerminator() {
+							return ir.ZeroConstOperand(node.GetType())
+						}
 					}
 					continue
 				}
 			}
 			args = append(args, g.GenerateExpr(arg))
+			if g.currentBlockHasTerminator() {
+				return ir.ZeroConstOperand(node.GetType())
+			}
 		}
 	}
 	callSig := g.buildCallSignature(node)
@@ -3838,6 +3875,9 @@ func specializationConstantExpr(expr parser.ExpressionNode) (symbols.Specializat
 
 func (g *Generator) generateTraitCall(node *parser.FunctionCallNode) ir.Operand {
 	receiver := g.GenerateExpr(node.Args[0])
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(node.GetType())
+	}
 	traitPtr := node.Symbol.Signature.Parameters[0].(types.TraitPointerType)
 	vtType := traitVTableType(traitPtr.Trait)
 	vtPtrType := types.PointerType{Base: vtType}
@@ -3856,6 +3896,9 @@ func (g *Generator) generateTraitCall(node *parser.FunctionCallNode) ir.Operand 
 	args := []ir.Operand{ir.ValueOperand(dataID, dataType)}
 	for _, arg := range node.Args[1:] {
 		args = append(args, g.GenerateExpr(arg))
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 	}
 	sig := ir.FunctionSignature{ParamTypes: params, ReturnType: requirement.ReturnType}
 	callee := ir.ValueOperand(fnID, fnType)

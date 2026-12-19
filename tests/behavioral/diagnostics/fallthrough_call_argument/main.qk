@@ -1,0 +1,6 @@
+module main
+let consume(value: i32) {}
+let incomplete(flag: bool): i32 {
+  consume(if flag { return 1 } else { 2 })
+}
+let main() {}

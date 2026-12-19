@@ -1,0 +1,36 @@
+Warning: <CASE>/main.qk:4:13
+   2 | let mut order: i32 = 0
+   3 | let mark(value: i32): i32 { order = order * 10 + value; return value }
+   4 | let consume(value: i32) { order = 999 }
+     |             ^^^^^
+   5 | let pair(a: i32, b: i32, c: i32) { order = 999 }
+   6 | let identity(value: i32): i32 = value
+
+unused function parameter "value"
+Warning: <CASE>/main.qk:5:10
+   3 | let mark(value: i32): i32 { order = order * 10 + value; return value }
+   4 | let consume(value: i32) { order = 999 }
+   5 | let pair(a: i32, b: i32, c: i32) { order = 999 }
+     |          ^
+   6 | let identity(value: i32): i32 = value
+   7 | let total(values: ...i32): i32 = len(values).(i32)
+
+unused function parameter "a"
+Warning: <CASE>/main.qk:5:18
+   3 | let mark(value: i32): i32 { order = order * 10 + value; return value }
+   4 | let consume(value: i32) { order = 999 }
+   5 | let pair(a: i32, b: i32, c: i32) { order = 999 }
+     |                  ^
+   6 | let identity(value: i32): i32 = value
+   7 | let total(values: ...i32): i32 = len(values).(i32)
+
+unused function parameter "b"
+Warning: <CASE>/main.qk:5:26
+   3 | let mark(value: i32): i32 { order = order * 10 + value; return value }
+   4 | let consume(value: i32) { order = 999 }
+   5 | let pair(a: i32, b: i32, c: i32) { order = 999 }
+     |                          ^
+   6 | let identity(value: i32): i32 = value
+   7 | let total(values: ...i32): i32 = len(values).(i32)
+
+unused function parameter "c"

@@ -1,0 +1,40 @@
+module main
+let mut order: i32 = 0
+let mark(value: i32): i32 { order = order * 10 + value; return value }
+let consume(value: i32) { order = 999 }
+let pair(a: i32, b: i32, c: i32) { order = 999 }
+let identity(value: i32): i32 = value
+let total(values: ...i32): i32 = len(values).(i32)
+
+let direct(flag: bool): i32 {
+  consume(if flag { return 1 } else { return 2 })
+}
+let second(flag: bool): i32 {
+  pair(mark(1), if flag { return 3 } else { return 4 }, mark(2))
+}
+let indirect(flag: bool): i32 {
+  let function: *(i32): i32 = identity
+  let _: i32 = function(if flag { return 5 } else { return 6 })
+}
+let variadic(flag: bool): i32 {
+  let _: i32 = total(1, if flag { return 7 } else { return 8 }, 3)
+}
+let assertion(flag: bool): i32 {
+  assert(if flag { return 9 } else { return 10 })
+}
+let partial(flag: bool): i32 {
+  consume(if flag { return 11 } else { 12 })
+  return 13
+}
+let main() {
+  assert(direct(true) == 1 && direct(false) == 2)
+  order = 0
+  assert(second(true) == 3 && order == 1)
+  order = 0
+  assert(second(false) == 4 && order == 1)
+  assert(indirect(true) == 5 && indirect(false) == 6)
+  assert(variadic(true) == 7 && variadic(false) == 8)
+  assert(assertion(true) == 9 && assertion(false) == 10)
+  assert(partial(true) == 11 && partial(false) == 13)
+  assert($direct(true) == 1 && $indirect(false) == 6)
+}

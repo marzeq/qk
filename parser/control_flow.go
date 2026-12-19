@@ -62,6 +62,14 @@ func NodeFallsThrough(node Node) bool {
 		}
 		return false
 	case *FunctionCallNode:
+		if n.Symbol == nil && n.Callee != nil && !NodeFallsThrough(n.Callee) {
+			return false
+		}
+		for _, arg := range n.Args {
+			if !NodeFallsThrough(arg) {
+				return false
+			}
+		}
 		return n.Symbol == nil || n.Symbol.Attributes.Get(attributes.AttributeTypeNoReturn) == nil
 	default:
 		return true
