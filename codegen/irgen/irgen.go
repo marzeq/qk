@@ -4257,17 +4257,8 @@ func (g *Generator) generatePointerDifference(node *parser.BinaryOpNode, element
 	left := g.GenerateExpr(node.Operand1)
 	right := g.GenerateExpr(node.Operand2)
 
-	leftIntID := g.currentFunction.NewValueOfType(types.PrimitiveIsz)
-	g.Emit(ir.Cast{Dest: leftIntID, From: left, To: types.PrimitiveIsz})
-	rightIntID := g.currentFunction.NewValueOfType(types.PrimitiveIsz)
-	g.Emit(ir.Cast{Dest: rightIntID, From: right, To: types.PrimitiveIsz})
-
 	bytesID := g.currentFunction.NewValueOfType(types.PrimitiveIsz)
-	g.Emit(ir.Sub{
-		Dest:  bytesID,
-		Left:  ir.ValueOperand(leftIntID, types.PrimitiveIsz),
-		Right: ir.ValueOperand(rightIntID, types.PrimitiveIsz),
-	})
+	g.Emit(ir.PointerDifferenceBytes{Dest: bytesID, Left: left, Right: right})
 
 	sizeID := g.currentFunction.NewValueOfType(types.PrimitiveIsz)
 	g.Emit(ir.Sizeof{Dest: sizeID, Type: elementType})

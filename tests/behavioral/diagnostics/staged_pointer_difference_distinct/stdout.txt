@@ -1,0 +1,8 @@
+Error: <CASE>/main.qk:7:22
+   5 |   return a.& - b.&
+   6 | }
+   7 | let main() { let x = $difference(); let _ = x }
+     |                      ^^^^^^^^^^^^^
+   8 | 
+
+in compile-time call to difference: compile-time pointer subtraction requires pointers into the same allocation

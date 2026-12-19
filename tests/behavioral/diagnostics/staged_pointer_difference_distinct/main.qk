@@ -1,0 +1,7 @@
+module main
+let difference(): isz {
+  let a: i32 = 1
+  let b: i32 = 2
+  return a.& - b.&
+}
+let main() { let x = $difference(); let _ = x }

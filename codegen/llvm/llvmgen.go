@@ -607,6 +607,10 @@ func (e *Emitter) InstrEmit(out *strings.Builder, instr ir.Instr) {
 		e.AddEmit(out, instr)
 	case ir.Sub:
 		e.SubEmit(out, instr)
+	case ir.PointerDifferenceBytes:
+		dest := e.ValueIDEmit(instr.Dest)
+		typ := e.TypeEmit(types.PrimitiveIsz)
+		fmt.Fprintf(out, "%s.left = ptrtoint ptr %s to %s\n  %s.right = ptrtoint ptr %s to %s\n  %s = sub %s %s.left, %s.right", dest, e.OperandEmit(instr.Left), typ, dest, e.OperandEmit(instr.Right), typ, dest, typ, dest, dest)
 	case ir.Mul:
 		e.MulEmit(out, instr)
 	case ir.Div:

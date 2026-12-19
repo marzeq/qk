@@ -57,6 +57,8 @@ func formatInstr(inst ir.Instr) string {
 		return fmt.Sprintf("v%d = add %s, %s", i.Dest, formatOperand(i.Left), formatOperand(i.Right))
 	case ir.Sub:
 		return fmt.Sprintf("v%d = sub %s, %s", i.Dest, formatOperand(i.Left), formatOperand(i.Right))
+	case ir.PointerDifferenceBytes:
+		return fmt.Sprintf("v%d = pointerdiffbytes %s, %s", i.Dest, formatOperand(i.Left), formatOperand(i.Right))
 	case ir.Mul:
 		return fmt.Sprintf("v%d = mul %s, %s", i.Dest, formatOperand(i.Left), formatOperand(i.Right))
 	case ir.Div:

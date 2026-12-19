@@ -1,0 +1,22 @@
+module main
+
+let Pair = struct { first: i32, second: i32 }
+let mut global: [3]i32 = [10, 20, 30]
+
+let check(): bool {
+  let value: i32 = 1
+  let p = value.&
+  if p - p != 0 { return false }
+  let values: [3]i32 = [10, 20, 30]
+  let a = values[0].&
+  let b = values[2].&
+  if b - a != 2 || a - b != -2 || (a + 1) - a != 1 { return false }
+  let pair = Pair.{first = 1, second = 2}
+  if pair.second.& - pair.first.& != 1 { return false }
+  return global[2].& - global[0].& == 2
+}
+
+let main() {
+  assert(check())
+  assert($check())
+}

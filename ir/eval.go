@@ -636,6 +636,20 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 				if err := e.binaryNumber(frame, instruction.Dest, instruction.Left, instruction.Right, new(big.Int).Sub, func(a, b float64) float64 { return a - b }); err != nil {
 					return EvalValue{}, err
 				}
+			case PointerDifferenceBytes:
+				left, err := e.operand(instruction.Left, frame)
+				if err != nil {
+					return EvalValue{}, err
+				}
+				right, err := e.operand(instruction.Right, frame)
+				if err != nil {
+					return EvalValue{}, err
+				}
+				difference, err := e.pointerDifferenceBytes(left, right)
+				if err != nil {
+					return EvalValue{}, err
+				}
+				frame.values[instruction.Dest] = e.integer(difference, frame.function.ValueType(instruction.Dest))
 			case Mul:
 				if err := e.binaryNumber(frame, instruction.Dest, instruction.Left, instruction.Right, new(big.Int).Mul, func(a, b float64) float64 { return a * b }); err != nil {
 					return EvalValue{}, err
@@ -1983,6 +1997,93 @@ func evalFieldPath(pointerType types.Type, field string) (evalPath, error) {
 		}
 	}
 	return evalPath{}, fmt.Errorf("compile-time field %q is unavailable", field)
+}
+
+func (e *Evaluator) pointerDifferenceBytes(left, right EvalValue) (*big.Int, error) {
+	if left.pointer != nil && right.pointer != nil {
+		a, b := left.pointer, right.pointer
+		same := a.root != nil && a.root == b.root
+		if a.globalName != "" || b.globalName != "" {
+			same = a.globalName != "" && a.globalName == b.globalName && a.evaluator == b.evaluator
+		}
+		if !same {
+			return nil, fmt.Errorf("compile-time pointer subtraction requires pointers into the same allocation")
+		}
+		x, err := e.pointerByteOffset(a)
+		if err != nil {
+			return nil, err
+		}
+		y, err := e.pointerByteOffset(b)
+		if err != nil {
+			return nil, err
+		}
+		return new(big.Int).Sub(x, y), nil
+	}
+	if left.pointer == nil && right.pointer == nil {
+		address := func(value EvalValue) *big.Int {
+			if value.nativePointer != nil {
+				return new(big.Int).SetUint64(uint64(uintptr(value.nativePointer)))
+			}
+			if value.Integer != nil {
+				return new(big.Int).Set(value.Integer)
+			}
+			return new(big.Int)
+		}
+		return new(big.Int).Sub(address(left), address(right)), nil
+	}
+	return nil, fmt.Errorf("compile-time pointer subtraction requires pointers into the same allocation")
+}
+
+func (e *Evaluator) pointerByteOffset(pointer *evalPointer) (*big.Int, error) {
+	var root EvalValue
+	if pointer.globalName != "" {
+		var ok bool
+		root, ok = pointer.evaluator.Globals[pointer.globalName]
+		if !ok {
+			return nil, fmt.Errorf("compile-time pointer refers to unavailable global %q", pointer.globalName)
+		}
+	} else if pointer.root != nil {
+		root = *pointer.root
+	} else {
+		return nil, fmt.Errorf("compile-time pointer has no allocation")
+	}
+	current := root.Type
+	offset := new(big.Int)
+	for _, step := range pointer.path {
+		if step.union {
+			current = step.typ
+			continue
+		}
+		switch aggregate := types.Underlying(current).(type) {
+		case types.StructType:
+			if step.index < 0 || step.index >= len(aggregate.Fields) {
+				return nil, fmt.Errorf("compile-time pointer field is out of range")
+			}
+			field := aggregate.Fields[step.index]
+			fieldOffset, err := qktarget.OffsetOf(current, field.L, e.TargetTriple)
+			if err != nil {
+				return nil, err
+			}
+			offset.Add(offset, big.NewInt(int64(fieldOffset)))
+		case types.SliceType:
+			if step.index < 0 || step.index > 1 {
+				return nil, fmt.Errorf("compile-time pointer field is out of range")
+			}
+			size, _, err := qktarget.LayoutOf(types.PrimitiveUsz, e.TargetTriple)
+			if err != nil {
+				return nil, err
+			}
+			offset.Add(offset, big.NewInt(int64(step.index)*int64(size)))
+		default:
+			size, _, err := qktarget.LayoutOf(step.typ, e.TargetTriple)
+			if err != nil {
+				return nil, err
+			}
+			offset.Add(offset, new(big.Int).Mul(big.NewInt(int64(step.index)), big.NewInt(int64(size))))
+		}
+		current = step.typ
+	}
+	return offset, nil
 }
 
 func (p *evalPointer) load() (EvalValue, error) {

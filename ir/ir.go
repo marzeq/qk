@@ -300,6 +300,15 @@ type Sub struct {
 
 func (Sub) isInstr() {}
 
+// PointerDifferenceBytes subtracts pointer addresses without erasing their
+// allocation identity in the compile-time evaluator.
+type PointerDifferenceBytes struct {
+	Dest        ValueID
+	Left, Right Operand
+}
+
+func (PointerDifferenceBytes) isInstr() {}
+
 type Mul struct {
 	Dest        ValueID
 	Left, Right Operand
