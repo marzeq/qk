@@ -1,0 +1,6 @@
+module main
+let main() {
+  let mut value: i32 = 1
+  let p = if true { value.&mut } else { value.& }
+  p.* = 2
+}

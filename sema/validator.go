@@ -1091,6 +1091,10 @@ func (v *Validator) reportInconsistentExpressionResults(candidates []returnTypeC
 		if _, ok := candidate.ty.(types.UntypedNil); ok && candidate.ty.CanCoerceTo(current) {
 			continue
 		}
+		if common, ok := commonPointerType(current, candidate.ty); ok {
+			current = common
+			continue
+		}
 		if types.IsNumeric(current) && types.IsNumeric(candidate.ty) {
 			current = types.PromoteNumericForTarget(current, candidate.ty, v.analyser.pointerBits)
 			if types.HasError(current) {
@@ -1104,6 +1108,23 @@ func (v *Validator) reportInconsistentExpressionResults(candidates []returnTypeC
 			return
 		}
 	}
+}
+
+// commonPointerType chooses one of the source pointer types only when the
+// other pointer can be implicitly converted to it without changing storage.
+func commonPointerType(left, right types.Type) (types.Type, bool) {
+	l, leftPointer := left.(types.PointerType)
+	r, rightPointer := right.(types.PointerType)
+	if !leftPointer || !rightPointer {
+		return nil, false
+	}
+	if l.CanCoerceTo(r) {
+		return right, true
+	}
+	if r.CanCoerceTo(l) {
+		return left, true
+	}
+	return nil, false
 }
 
 func (v *Validator) validateMatchPattern(pattern *parser.MatchPatternNode, subjectType types.Type) {

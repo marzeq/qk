@@ -1,0 +1,21 @@
+module main
+
+let choose(flag: bool, p: *mut i32, q: *i32) = if flag { p } else { q }
+let choose_return(flag: bool, p: *mut i32, q: *i32) { if flag { return p }; return q }
+let check(flag: bool): bool {
+  let mut value: i32 = 1
+  let first = if flag { value.&mut } else { value.& }
+  let reversed = if flag { value.& } else { value.&mut }
+  let nested = if flag { if flag { nil } else { value.&mut } } else { value.& }
+  let matched = match flag { true => value.&mut, false => value.& }
+  let erased: *void = value.&
+  let mixed = if flag { value.&mut } else { erased }
+  let expected: *i32 = first
+  return first.* == 1 && reversed.* == 1 && matched.* == 1 && expected.* == 1 &&
+    mixed != nil && (if flag { nested == nil } else { nested.* == 1 }) &&
+    choose(true, value.&mut, value.&) == value.& && choose_return(false, value.&mut, value.&) == value.&
+}
+let main() {
+  assert(check(true) && check(false))
+  assert($check(true) && $check(false))
+}

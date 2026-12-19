@@ -2155,6 +2155,10 @@ func (a *Attributor) mergeReturnTypes(candidates []returnTypeCandidate, diagnost
 		if _, ok := candidate.ty.(types.UntypedNil); ok && candidate.ty.CanCoerceTo(current) {
 			continue
 		}
+		if common, ok := commonPointerType(current, candidate.ty); ok {
+			current = common
+			continue
+		}
 		if types.IsNumeric(current) && types.IsNumeric(candidate.ty) {
 			current = types.PromoteNumericForTarget(current, candidate.ty, a.analyser.pointerBits)
 			if types.HasError(current) {

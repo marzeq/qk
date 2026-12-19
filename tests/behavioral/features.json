@@ -22,7 +22,7 @@
     },
     {
       "name": "control flow",
-      "positive": ["control_flow/loops_and_defer", "control_flow/returning_initializer", "control_flow/returning_assignment", "control_flow/returning_call_argument", "control_flow/returning_if_condition", "control_flow/untyped_nil", "control_flow/custom_iteration"],
+      "positive": ["control_flow/loops_and_defer", "control_flow/returning_initializer", "control_flow/returning_assignment", "control_flow/returning_call_argument", "control_flow/returning_if_condition", "control_flow/untyped_nil", "control_flow/pointer_branch_inference", "control_flow/custom_iteration"],
       "negativeNotApplicable": true
     },
     {
@@ -119,7 +119,7 @@
     {
       "name": "control-flow diagnostics",
       "positive": ["control_flow/loops_and_defer"],
-      "negative": ["diagnostics/invalid_control_flow", "diagnostics/missing_return", "diagnostics/fallthrough_initializer", "diagnostics/fallthrough_assignment", "diagnostics/fallthrough_call_argument", "diagnostics/fallthrough_if_condition", "diagnostics/nil_branch_nonpointer", "diagnostics/nil_branch_incompatible_pointers"]
+      "negative": ["diagnostics/invalid_control_flow", "diagnostics/missing_return", "diagnostics/fallthrough_initializer", "diagnostics/fallthrough_assignment", "diagnostics/fallthrough_call_argument", "diagnostics/fallthrough_if_condition", "diagnostics/inferred_pointer_immutable", "diagnostics/nil_branch_nonpointer", "diagnostics/nil_branch_incompatible_pointers"]
     },
     {
       "name": "match diagnostics",
