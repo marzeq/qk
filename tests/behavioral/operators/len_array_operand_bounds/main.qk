@@ -1,0 +1,6 @@
+module main
+let main() {
+  let arrays: [1][2]i32 = [[1, 2]]
+  let index: usz = 1
+  let _ = len(arrays[index])
+}

@@ -4429,6 +4429,7 @@ func (g *Generator) generateUnaryExpr(node *parser.UnaryOpNode) ir.Operand {
 		g.Emit(ir.LoadPtr{Dest: dst, Ptr: operand})
 	case parser.UnaryOpSliceLen:
 		if array, ok := types.Underlying(node.Operand.GetType()).(types.ArrayType); ok {
+			g.GenerateExpr(node.Operand)
 			return ir.IntConstOperand(strconv.Itoa(array.Length), node.GetType())
 		}
 		operand := g.generateAddressOfExpr(node.Operand)

@@ -1,0 +1,35 @@
+module main
+
+let mut calls: i32 = 0
+let mut data: [2]i32 = [1, 2]
+
+let make(): [2]i32 {
+  calls += 1
+  return [1, 2]
+}
+let empty(): [0]i32 {
+  calls += 1
+  return []
+}
+let view(): []i32 {
+  calls += 1
+  return data[:]
+}
+let array_index(): usz {
+  calls += 1
+  return 0
+}
+
+let check(): bool {
+  calls = 0
+  if len(make()) != 2 || calls != 1 { return false }
+  if len(empty()) != 0 || calls != 2 { return false }
+  if len(view()) != 2 || calls != 3 { return false }
+  let arrays: [1][2]i32 = [[1, 2]]
+  if len(arrays[array_index()]) != 2 || calls != 4 { return false }
+  return true
+}
+let main() {
+  assert(check())
+  assert($check())
+}
