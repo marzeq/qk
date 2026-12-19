@@ -1678,6 +1678,30 @@ func (e ErrorType) String() string {
 
 type UntypedInt struct{}
 
+// UntypedNil is the null pointer literal before context supplies a type.
+type UntypedNil struct{}
+
+func (UntypedNil) Equals(other Type) bool { _, ok := other.(UntypedNil); return ok }
+func (UntypedNil) CanCoerceTo(other Type) bool {
+	if _, ok := other.(UntypedNil); ok {
+		return true
+	}
+	if IsPointer(other) {
+		return true
+	}
+	_, ok := Underlying(other).(TraitPointerType)
+	return ok
+}
+func (u UntypedNil) CanCastTo(other Type) bool { return u.CanCoerceTo(other) }
+func (UntypedNil) String() string              { return "<untyped nil>" }
+
+func DefaultNilType(t Type) Type {
+	if _, ok := t.(UntypedNil); ok {
+		return PointerType{Base: PrimitiveVoid}
+	}
+	return t
+}
+
 func (u UntypedInt) Equals(other Type) bool {
 	_, ok := other.(UntypedInt)
 	return ok
@@ -1752,7 +1776,7 @@ func (u UnresolvedEnum) String() string              { return "<unresolved enum>
 
 func IsUntyped(t Type) bool {
 	switch t.(type) {
-	case UntypedInt, UntypedFloat, UnresolvedEnum:
+	case UntypedInt, UntypedFloat, UntypedNil, UnresolvedEnum:
 		return true
 	}
 	return false

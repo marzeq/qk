@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:3:36
+   1 | module main
+   2 | let main() {
+   3 |   let value = if true { nil } else { 1.(i32) }
+     |                                    ^^^^^^^^^^^
+   4 |   let _ = value
+   5 | }
+
+inconsistent if expression branch types: expected *void, got i32

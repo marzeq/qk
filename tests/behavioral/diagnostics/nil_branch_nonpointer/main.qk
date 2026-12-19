@@ -1,0 +1,5 @@
+module main
+let main() {
+  let value = if true { nil } else { 1.(i32) }
+  let _ = value
+}

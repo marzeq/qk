@@ -154,7 +154,7 @@ func (a *Attributor) attributeNode(node parser.Node) {
 				candidates = append(candidates, returnTypeCandidate{node: n, ty: body.GetType()})
 			}
 			provisional := n.Symbol.Signature.ReturnType
-			n.Symbol.Signature.ReturnType = a.mergeReturnTypes(candidates, "inconsistent return types")
+			n.Symbol.Signature.ReturnType = types.DefaultNilType(a.mergeReturnTypes(candidates, "inconsistent return types"))
 			if a.provisionalReturnUsed[n.Symbol] && provisional != nil &&
 				!types.HasError(n.Symbol.Signature.ReturnType) &&
 				!provisional.Equals(n.Symbol.Signature.ReturnType) {
@@ -185,7 +185,7 @@ func (a *Attributor) attributeNode(node parser.Node) {
 		}
 
 		if n.Value != nil && n.Symbol.Type == nil {
-			n.Symbol.Type = n.Value.GetType()
+			n.Symbol.Type = types.DefaultNilType(n.Value.GetType())
 		}
 		// Ordinary runtime declarations cannot retain an untyped numeric or
 		// unresolved enum type. Mark the symbol erroneous immediately so later
@@ -432,10 +432,7 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 		n.SetType(types.PrimitiveU8)
 
 	case *parser.NilLiteralNode:
-		n.SetType(types.PointerType{
-			Base:    types.PrimitiveVoid,
-			Mutable: false,
-		})
+		n.SetType(types.UntypedNil{})
 
 	case *parser.NoInitializerNode:
 		n.SetType(types.NoInitializerType{})
@@ -1124,8 +1121,8 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 			if types.IsNumeric(t1) && types.IsNumeric(t2) {
 				n.SetType(types.PrimitiveBool)
 			} else if (n.Op == parser.BinaryOpEqual || n.Op == parser.BinaryOpNotEqual) &&
-				((isNilLiteral(n.Operand1) && isTraitPointerType(t2)) ||
-					(isTraitPointerType(t1) && isNilLiteral(n.Operand2))) {
+				((isNilLiteral(n.Operand1) && (types.IsPointer(t2) || isTraitPointerType(t2))) ||
+					((types.IsPointer(t1) || isTraitPointerType(t1)) && isNilLiteral(n.Operand2))) {
 				n.SetType(types.PrimitiveBool)
 			} else if t1.Equals(t2) {
 				n.SetType(types.PrimitiveBool)
@@ -1454,7 +1451,7 @@ func (a *Attributor) attributeLambda(n *parser.LambdaNode, expected types.Type, 
 		if parser.NodeFallsThrough(n.Body) {
 			candidates = append(candidates, returnTypeCandidate{node: n, ty: n.Body.GetType()})
 		}
-		signature.ReturnType = a.mergeReturnTypes(candidates, "inconsistent return types")
+		signature.ReturnType = types.DefaultNilType(a.mergeReturnTypes(candidates, "inconsistent return types"))
 		if types.HasUntyped(signature.ReturnType) {
 			if !hasContext && !requireComplete {
 				signature.ReturnType = nil
@@ -2151,6 +2148,13 @@ func (a *Attributor) mergeReturnTypes(candidates []returnTypeCandidate, diagnost
 	}
 	current := candidates[0].ty
 	for _, candidate := range candidates[1:] {
+		if _, ok := current.(types.UntypedNil); ok && current.CanCoerceTo(candidate.ty) {
+			current = candidate.ty
+			continue
+		}
+		if _, ok := candidate.ty.(types.UntypedNil); ok && candidate.ty.CanCoerceTo(current) {
+			continue
+		}
 		if types.IsNumeric(current) && types.IsNumeric(candidate.ty) {
 			current = types.PromoteNumericForTarget(current, candidate.ty, a.analyser.pointerBits)
 			if types.HasError(current) {

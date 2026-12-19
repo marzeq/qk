@@ -1,0 +1,33 @@
+module main
+
+let global_nil = nil
+let choose_return(flag: bool, p: *i32) { if flag { return p }; return nil }
+let choose(flag: bool, p: *i32) = if flag { p } else { nil }
+let default_nil() = nil
+let accept(p: *i32): bool = p == nil
+
+let check(flag: bool): bool {
+  let value: i32 = 1
+  let p = if flag { value.& } else { nil }
+  let mut mutable: i32 = 3
+  let mutable_pointer = if flag { mutable.&mut } else { nil }
+  let dyn_value: any = value.&.(any)
+  let dynamic = if flag { dyn_value } else { nil }
+  let q = if flag { nil } else { value.& }
+  let nested = if flag { if flag { nil } else { nil } } else { value.& }
+  let from_match = match flag { true => value.&, false => nil }
+  let fallback = nil
+  let all_nil = if flag { nil } else { nil }
+  let as_void: *void = fallback
+  let also_void: *void = all_nil
+  return (if flag { mutable_pointer != nil && dynamic != nil } else { mutable_pointer == nil && dynamic == nil }) &&
+    (if flag { p != nil && q == nil && from_match != nil } else { p == nil && q != nil && from_match == nil }) &&
+    (if flag { nested == nil } else { nested != nil }) && as_void == nil && also_void == nil && global_nil == nil && default_nil() == nil &&
+    choose_return(true, value.&) == value.& && choose_return(false, value.&) == nil &&
+    choose(true, value.&) == value.& && choose(false, value.&) == nil &&
+    accept(if flag { nil } else { value.& }) == flag && nil == nil
+}
+let main() {
+  assert(check(true) && check(false))
+  assert($check(true) && $check(false))
+}

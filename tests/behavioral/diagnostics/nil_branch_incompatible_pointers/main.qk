@@ -1,0 +1,7 @@
+module main
+let main() {
+  let a: i32 = 1
+  let b: i64 = 2
+  let value = if true { a.& } else { b.& }
+  let _ = value
+}

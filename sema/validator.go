@@ -551,6 +551,12 @@ func (v *Validator) finaliseDeclaration(n *parser.DeclarationNode) {
 		n.Symbol.Type = declared
 		return
 	}
+	if _, untypedNil := n.Value.GetType().(types.UntypedNil); untypedNil {
+		defaultType := types.DefaultNilType(n.Value.GetType())
+		n.Value = v.validateExprWithExpected(n.Value, defaultType)
+		n.Symbol.Type = defaultType
+		return
+	}
 
 	if !v.validateValueExpr(n.Value) {
 		n.Symbol.Type = types.ErrorType{}
@@ -1077,6 +1083,13 @@ func (v *Validator) reportInconsistentExpressionResults(candidates []returnTypeC
 	for _, candidate := range candidates[1:] {
 		if types.HasError(current) || types.HasError(candidate.ty) {
 			return
+		}
+		if _, ok := current.(types.UntypedNil); ok && current.CanCoerceTo(candidate.ty) {
+			current = candidate.ty
+			continue
+		}
+		if _, ok := candidate.ty.(types.UntypedNil); ok && candidate.ty.CanCoerceTo(current) {
+			continue
 		}
 		if types.IsNumeric(current) && types.IsNumeric(candidate.ty) {
 			current = types.PromoteNumericForTarget(current, candidate.ty, v.analyser.pointerBits)
@@ -2508,12 +2521,14 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 			v.validateFloatLiteral(n, target)
 		}
 
+	case *parser.NilLiteralNode:
+		n.SetType(types.DefaultNilType(n.GetType()))
+
 	case *parser.IntegerLiteralNode,
 		*parser.BoolLiteralNode,
 		*parser.StringLiteralNode,
 		*parser.CStringLiteralNode,
-		*parser.CharLiteralNode,
-		*parser.NilLiteralNode:
+		*parser.CharLiteralNode:
 	case *parser.EmbedNode:
 		if !n.CompileTime && !v.inCompileTimeContext() {
 			v.errorf(n, "embed is only available in a compile-time context; use '$embed(...)'")
