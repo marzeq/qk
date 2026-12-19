@@ -1,0 +1,6 @@
+module main
+let Count = distinct(i32)
+let main() {
+  let value: i32 = 1
+  let _ = 1.(Count) + 2.(Count)
+}

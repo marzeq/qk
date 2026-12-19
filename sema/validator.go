@@ -2878,6 +2878,14 @@ func (v *Validator) validateStaticTraitAssertion(node *parser.CastNode) {
 	}
 }
 
+func isDistinctNumeric(t types.Type) bool {
+	if _, ok := t.(types.DefinedType); !ok {
+		return false
+	}
+	underlying := types.Underlying(t)
+	return types.IsInteger(underlying) || types.IsFloat(underlying)
+}
+
 func (v *Validator) validatePointerArithmeticBase(node parser.Node, base types.Type) {
 	if types.HasError(base) {
 		return

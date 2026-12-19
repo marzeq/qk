@@ -757,7 +757,10 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 		}
 		switch n.Op {
 		case parser.UnaryOpNegate:
-			if types.IsSigned(n.Operand.GetType()) || types.IsFloat(n.Operand.GetType()) {
+			if isDistinctNumeric(n.Operand.GetType()) {
+				a.errorf(n, "arithmetic on distinct numeric types requires an explicit cast")
+				n.SetType(types.ErrorType{})
+			} else if types.IsSigned(n.Operand.GetType()) || types.IsFloat(n.Operand.GetType()) {
 				n.SetType(n.Operand.GetType())
 			} else {
 				a.errorf(n, "cannot apply negation operator to non-numeric type: %v", n.Operand.GetType())
@@ -1087,6 +1090,11 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 
 		switch n.Op {
 		case parser.BinaryOpAdd, parser.BinaryOpSubtract, parser.BinaryOpMultiply, parser.BinaryOpDivide, parser.BinaryOpModulo:
+			if isDistinctNumeric(t1) || isDistinctNumeric(t2) {
+				a.errorf(n, "arithmetic on distinct numeric types requires an explicit cast")
+				n.SetType(types.ErrorType{})
+				break
+			}
 			p1, pointer1 := types.Underlying(t1).(types.PointerType)
 			p2, pointer2 := types.Underlying(t2).(types.PointerType)
 			if n.Op == parser.BinaryOpAdd && pointer1 && types.IsInteger(t2) {

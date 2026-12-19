@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:11
+   3 | let main() {
+   4 |   let value: i32 = 1
+   5 |   let _ = 1.(Count) + 2.(Count)
+     |           ^^^^^^^^^^^^^^^^^^^^^
+   6 | }
+   7 | 
+
+arithmetic on distinct numeric types requires an explicit cast
