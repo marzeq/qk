@@ -1,0 +1,9 @@
+module main
+let Count = distinct(i32)
+let Mask = flags(u8) { First }
+let main() {
+  let value = 5.(Count)
+  let other = 3.(Count)
+  let mask: Mask = .First
+  let _ = mask << value
+}

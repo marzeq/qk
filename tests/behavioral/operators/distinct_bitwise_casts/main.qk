@@ -1,0 +1,15 @@
+module main
+let Count = distinct(i32)
+let Mask = flags(u8) { First }
+let check(): bool {
+  let value = 5.(Count)
+  let other = 3.(Count)
+  let a = value.(i32)
+  let b = other.(i32)
+  let count = 1.(Count)
+  let flag: Mask = .First
+  return (a & b) == 1 && (a | b) == 7 && (a ^ b) == 6 && ~a == -6 &&
+    (a << count.(i32)) == 10 && (a >> count.(i32)) == 2 &&
+    (flag << count.(i32)) != flag
+}
+let main() { assert(check()); assert($check()) }

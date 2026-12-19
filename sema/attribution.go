@@ -799,7 +799,10 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 				n.SetType(types.ErrorType{})
 			}
 		case parser.UnaryOpBitwiseNot:
-			if types.IsInteger(n.Operand.GetType()) {
+			if isDistinctInteger(n.Operand.GetType()) {
+				a.errorf(n, "bitwise operations on distinct integer types require an explicit cast")
+				n.SetType(types.ErrorType{})
+			} else if types.IsInteger(n.Operand.GetType()) {
 				n.SetType(n.Operand.GetType())
 			} else if _, ok := types.Underlying(n.Operand.GetType()).(types.FlagsType); ok {
 				n.SetType(n.Operand.GetType())
@@ -1141,6 +1144,11 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 			}
 		case parser.BinaryOpBitwiseAnd, parser.BinaryOpBitwiseXor, parser.BinaryOpBitwiseOr,
 			parser.BinaryOpShiftLeft, parser.BinaryOpShiftRight:
+			if isDistinctInteger(t1) || isDistinctInteger(t2) {
+				a.errorf(n, "bitwise operations on distinct integer types require an explicit cast")
+				n.SetType(types.ErrorType{})
+				break
+			}
 			if _, leftFlags := types.Underlying(t1).(types.FlagsType); leftFlags {
 				if (n.Op == parser.BinaryOpShiftLeft || n.Op == parser.BinaryOpShiftRight) && types.IsInteger(t2) {
 					n.SetType(t1)

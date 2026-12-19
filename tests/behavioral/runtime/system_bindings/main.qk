@@ -17,6 +17,15 @@ let main() {
     assert(std.sys.getpagesize() > 0, "invalid page size")
   }
 
+  $if core.build.os == .Linux || core.build.os == .MacOS || core.build.os == .FreeBSD || core.build.os == .OpenBSD || core.build.os == .NetBSD || core.build.os == .DragonFly {
+    let exited = (0x700).(std.libc.wait_status_t)
+    let signalled = (0x8b).(std.libc.wait_status_t)
+    let stopped = (0x137f).(std.libc.wait_status_t)
+    assert(std.libc.wait_exited(exited) && std.libc.wait_exit_status(exited) == 7)
+    assert(std.libc.wait_signalled(signalled) && std.libc.wait_term_signal(signalled).(i32) == 11 && std.libc.wait_core_dumped(signalled))
+    assert(std.libc.wait_stopped(stopped) && std.libc.wait_stop_signal(stopped).(i32) == 19)
+  }
+
   assert(std.libc.isdigit(50) != 0, "C character classification failed")
   assert(std.libc.strspn(c"abc12", c"abc") == 3, "C string span failed")
   assert(std.libc.strtod(c"2.5", nil) == 2.5, "C number conversion failed")

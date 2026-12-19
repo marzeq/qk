@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:8:11
+   6 |   let other = 3.(Count)
+   7 |   let mask: Mask = .First
+   8 |   let _ = value >> 1
+     |           ^^^^^^^^^^
+   9 | }
+  10 | 
+
+bitwise operations on distinct integer types require an explicit cast

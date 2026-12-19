@@ -107,42 +107,42 @@ $if core.build.os == .Linux
 
   // Equivalent to the standard WIFEXITED(status) macro.
   pub let wait_exited(status: wait_status_t): bool {
-    return (status & 0x7f) == 0.(wait_status_t)
+    return (status.(std.ctypes.int) & 0x7f) == 0
   }
 
   // Equivalent to WEXITSTATUS(status).
   // Call only when wait_exited(status) is true.
   pub let wait_exit_status(status: wait_status_t): std.ctypes.int {
-    return ((status >> 8) & 0xff).(std.ctypes.int)
+    return (status.(std.ctypes.int) >> 8) & 0xff
   }
 
   // Equivalent to WIFSIGNALED(status).
   pub let wait_signalled(status: wait_status_t): bool {
-    let signal = status & 0x7f
-    return signal != 0.(wait_status_t) && signal != (0x7f).(wait_status_t)
+    let signal = status.(std.ctypes.int) & 0x7f
+    return signal != 0 && signal != 0x7f
   }
 
   // Equivalent to WTERMSIG(status).
   // Call only when wait_signalled(status) is true.
   pub let wait_term_signal(status: wait_status_t): signal_t {
-    return (status & (0x7f).(wait_status_t)).(signal_t)
+    return (status.(std.ctypes.int) & 0x7f).(signal_t)
   }
 
   // Equivalent to WIFSTOPPED(status).
   pub let wait_stopped(status: wait_status_t): bool {
-    return (status & 0xff) == (0x7f).(wait_status_t)
+    return (status.(std.ctypes.int) & 0xff) == 0x7f
   }
 
   // Equivalent to WSTOPSIG(status).
   // Call only when wait_stopped(status) is true.
   pub let wait_stop_signal(status: wait_status_t): signal_t {
-    return ((status >> 8) & 0xff).(signal_t)
+    return ((status.(std.ctypes.int) >> 8) & 0xff).(signal_t)
   }
 
   // Equivalent to WCOREDUMP(status). This is widely available but is not
   // required by POSIX.
   pub let wait_core_dumped(status: wait_status_t): bool {
-    return (status & 0x80) != 0.(wait_status_t)
+    return (status.(std.ctypes.int) & 0x80) != 0
   }
 
   // WIFCONTINUED has different encodings between Linux and BSD-derived ABIs.

@@ -2898,6 +2898,10 @@ func isDistinctNumeric(t types.Type) bool {
 	return types.IsInteger(underlying) || types.IsFloat(underlying)
 }
 
+func isDistinctInteger(t types.Type) bool {
+	return isDistinctNumeric(t) && types.IsInteger(t)
+}
+
 func (v *Validator) validatePointerArithmeticBase(node parser.Node, base types.Type) {
 	if types.HasError(base) {
 		return
