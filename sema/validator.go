@@ -2085,6 +2085,16 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		case parser.BinaryOpEqual,
 			parser.BinaryOpNotEqual:
 
+			if structure, ok := types.Underlying(t1).(types.StructType); ok && structure.TaggedUnion == nil {
+				v.errorf(n, "struct values cannot be compared for equality")
+				n.SetType(types.ErrorType{})
+				break
+			}
+			if structure, ok := types.Underlying(t2).(types.StructType); ok && structure.TaggedUnion == nil {
+				v.errorf(n, "struct values cannot be compared for equality")
+				n.SetType(types.ErrorType{})
+				break
+			}
 			if types.IsNumeric(t1) && types.IsNumeric(t2) {
 				common := promoteNumericOperands(n.Operand1, n.Operand2, v.analyser.pointerBits)
 				if types.HasError(common) {

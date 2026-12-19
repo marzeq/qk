@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:6:10
+   4 |   let a = Point.{x = 1}
+   5 |   let b = Point.{x = 1}
+   6 |   assert(a == b)
+     |          ^^^^^^
+   7 | }
+   8 | 
+
+struct values cannot be compared for equality

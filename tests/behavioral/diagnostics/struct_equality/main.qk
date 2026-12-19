@@ -1,0 +1,7 @@
+module main
+let Point = struct { x: i32 }
+let main() {
+  let a = Point.{x = 1}
+  let b = Point.{x = 1}
+  assert(a == b)
+}
