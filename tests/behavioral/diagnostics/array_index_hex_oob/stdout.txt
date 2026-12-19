@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:4:11
+   2 | let main() {
+   3 |   let values: [2]i32 = [10, 20]
+   4 |   let _ = values[0x2]
+     |           ^^^^^^^^^^^
+   5 | }
+   6 | 
+
+index 2 out of bounds for array of length 2

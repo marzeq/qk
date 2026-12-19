@@ -1,0 +1,7 @@
+module main
+let check(): bool {
+  let values: [2]i32 = [10, 20]
+  return values[0] == 10 && values[0x1] == 20 && values[1 - 1] == 10 &&
+    values[(256.(i32)).(u8)] == 10 && values[(255.(u8) + 1.(u8))] == 10
+}
+let main() { assert(check()); assert($check()) }

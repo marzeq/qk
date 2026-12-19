@@ -2214,6 +2214,12 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 
 	case *parser.IndexExprNode:
 		v.validateExpr(n.Subject)
+		// Attribution wraps untyped indices in a compiler-generated usz cast.
+		// Type the whole expression before validation so its operands do not
+		// reach IR generation as untyped integers.
+		if cast, ok := n.Index.(*parser.CastNode); ok && cast.ToType == nil && types.IsUntyped(cast.Operand.GetType()) {
+			cast.Operand = v.validateExprWithExpected(cast.Operand, cast.GetType())
+		}
 		v.validateExpr(n.Index)
 		if anyErrorExpression(n.Subject, n.Index) {
 			n.SetType(types.ErrorType{})
@@ -2228,11 +2234,9 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		switch subjectType := types.Underlying(n.Subject.GetType()).(type) {
 		case types.SliceType:
 		case types.ArrayType:
-			if idxLit, ok := n.Index.(*parser.IntegerLiteralNode); ok {
-				idx, _ := strconv.Atoi(idxLit.Value)
-				if idx < 0 || idx >= subjectType.Length {
-					v.errorf(n, "index %d out of bounds for array of length %d", idx, subjectType.Length)
-				}
+			if idx, ok := staticArrayIndex(n.Index, v.analyser.pointerBits); ok && (idx.Sign() < 0 || idx.Cmp(big.NewInt(int64(subjectType.Length))) >= 0) {
+				v.errorf(n, "index %s out of bounds for array of length %d", idx, subjectType.Length)
+				n.SetType(types.ErrorType{})
 			}
 
 		case types.PointerType:
@@ -3774,6 +3778,126 @@ func (v *Validator) validateSliceLiteralWithExpected(n *parser.SliceLiteralNode,
 	}
 
 	n.SetType(expected)
+}
+
+// staticArrayIndex evaluates side-effect-free integer expressions with the
+// same fixed-width wrapping as the evaluator. Unknown expressions are left
+// to the runtime bounds check.
+func staticArrayIndex(expr parser.ExpressionNode, pointerBits int) (*big.Int, bool) {
+	var value *big.Int
+	switch n := expr.(type) {
+	case *parser.IntegerLiteralNode, *parser.IdentifierNode:
+		var ok bool
+		value, ok = staticIntegerValue(expr)
+		if !ok {
+			return nil, false
+		}
+	case *parser.CastNode:
+		if !types.IsInteger(n.GetType()) || !types.IsInteger(n.Operand.GetType()) {
+			return nil, false
+		}
+		var ok bool
+		value, ok = staticArrayIndex(n.Operand, pointerBits)
+		if !ok {
+			return nil, false
+		}
+	case *parser.UnaryOpNode:
+		operand, ok := staticArrayIndex(n.Operand, pointerBits)
+		if !ok {
+			return nil, false
+		}
+		switch n.Op {
+		case parser.UnaryOpNegate:
+			value = new(big.Int).Neg(operand)
+		case parser.UnaryOpBitwiseNot:
+			value = new(big.Int).Not(operand)
+		default:
+			return nil, false
+		}
+	case *parser.BinaryOpNode:
+		left, ok := staticArrayIndex(n.Operand1, pointerBits)
+		if !ok {
+			return nil, false
+		}
+		right, ok := staticArrayIndex(n.Operand2, pointerBits)
+		if !ok {
+			return nil, false
+		}
+		value = new(big.Int)
+		switch n.Op {
+		case parser.BinaryOpAdd:
+			value.Add(left, right)
+		case parser.BinaryOpSubtract:
+			value.Sub(left, right)
+		case parser.BinaryOpMultiply:
+			value.Mul(left, right)
+		case parser.BinaryOpDivide:
+			if right.Sign() == 0 {
+				return nil, false
+			}
+			value.Quo(left, right)
+		case parser.BinaryOpModulo:
+			if right.Sign() == 0 {
+				return nil, false
+			}
+			value.Rem(left, right)
+		case parser.BinaryOpBitwiseAnd:
+			value.And(left, right)
+		case parser.BinaryOpBitwiseOr:
+			value.Or(left, right)
+		case parser.BinaryOpBitwiseXor:
+			value.Xor(left, right)
+		case parser.BinaryOpShiftLeft, parser.BinaryOpShiftRight:
+			// Excessive or invalid shifts are diagnosed by their normal path.
+			bits := staticIntegerBits(n.Operand1.GetType(), pointerBits)
+			if bits == 0 || !right.IsUint64() || right.Uint64() >= uint64(bits) {
+				return nil, false
+			}
+			if n.Op == parser.BinaryOpShiftLeft {
+				value.Lsh(left, uint(right.Uint64()))
+			} else {
+				value.Rsh(left, uint(right.Uint64()))
+			}
+		default:
+			return nil, false
+		}
+	default:
+		return nil, false
+	}
+	primitive, ok := types.Underlying(expr.GetType()).(types.PrimitiveType)
+	if !ok {
+		return value, true
+	}
+	bits := staticIntegerBits(primitive, pointerBits)
+	if bits == 0 {
+		return nil, false
+	}
+	modulus := new(big.Int).Lsh(big.NewInt(1), uint(bits))
+	value.Mod(value, modulus)
+	if types.IsSigned(primitive) && value.Bit(bits-1) != 0 {
+		value.Sub(value, modulus)
+	}
+	return value, true
+}
+
+func staticIntegerBits(t types.Type, pointerBits int) int {
+	primitive, ok := types.Underlying(t).(types.PrimitiveType)
+	if !ok {
+		return 0
+	}
+	switch primitive {
+	case types.PrimitiveI8, types.PrimitiveU8:
+		return 8
+	case types.PrimitiveI16, types.PrimitiveU16:
+		return 16
+	case types.PrimitiveI32, types.PrimitiveU32:
+		return 32
+	case types.PrimitiveI64, types.PrimitiveU64:
+		return 64
+	case types.PrimitiveIsz, types.PrimitiveUsz:
+		return pointerBits
+	}
+	return 0
 }
 
 func staticIntegerValue(expr parser.ExpressionNode) (*big.Int, bool) {
