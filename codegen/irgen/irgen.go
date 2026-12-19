@@ -4191,13 +4191,12 @@ func (g *Generator) generateTraitNilComparison(node *parser.BinaryOpNode, traitN
 }
 
 func (g *Generator) generatePointerOffset(node *parser.BinaryOpNode, subtract bool) ir.Operand {
-	pointerNode, offsetNode := node.Operand1, node.Operand2
-	if _, leftIsPtr := types.Underlying(pointerNode.GetType()).(types.PointerType); !leftIsPtr {
-		pointerNode, offsetNode = offsetNode, pointerNode
+	left := g.GenerateExpr(node.Operand1)
+	right := g.GenerateExpr(node.Operand2)
+	pointer, offset := left, right
+	if _, leftIsPtr := types.Underlying(left.Type).(types.PointerType); !leftIsPtr {
+		pointer, offset = right, left
 	}
-
-	pointer := g.GenerateExpr(pointerNode)
-	offset := g.GenerateExpr(offsetNode)
 	if subtract {
 		negated := g.currentFunction.NewValueOfType(offset.Type)
 		g.Emit(ir.Negate{Dest: negated, Operand: offset})
