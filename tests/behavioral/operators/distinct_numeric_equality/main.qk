@@ -1,0 +1,22 @@
+module main
+let Measure = distinct(f32)
+let Wide = distinct(f64)
+let Count = distinct(i32)
+let Amount = distinct(u64)
+let Value = union(@auto) { Number(Measure), None }
+
+let check(): bool {
+  let x = 1.0.(Measure)
+  let y = 2.0.(Measure)
+  let z = 0.0.(Measure)
+  let negative_zero = (-0.0).(Measure)
+  let zero: f32 = 0.0
+  let nan = (zero / zero).(Measure)
+  return x == 1.0.(Measure) && x != y && z == negative_zero && !(nan == nan) && nan != nan &&
+    1.0.(Wide) == 1.0.(Wide) && 1.0.(Wide) != 2.0.(Wide) &&
+    1.(Count) == 1.(Count) && 1.(Count) != 2.(Count) &&
+    1.(Amount) == 1.(Amount) && 1.(Amount) != 2.(Amount) &&
+    Value.Number(x) == Value.Number(x) && Value.Number(x) != Value.Number(y) &&
+    !(Value.Number(nan) == Value.Number(nan)) && Value.Number(nan) != Value.Number(nan)
+}
+let main() { assert(check()); assert($check()) }

@@ -2085,6 +2085,11 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 
 		case parser.BinaryOpEqual,
 			parser.BinaryOpNotEqual:
+			if (isDistinctNumeric(t1) || isDistinctNumeric(t2)) && !t1.Equals(t2) {
+				v.errorf(n, "distinct numeric values can only be compared for equality with the same type")
+				n.SetType(types.ErrorType{})
+				break
+			}
 
 			if !leftNil && !rightNil {
 				if t1.Equals(types.CStrType()) || t2.Equals(types.CStrType()) {

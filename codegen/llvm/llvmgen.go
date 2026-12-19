@@ -832,7 +832,7 @@ func (e *Emitter) ModEmit(out *strings.Builder, m ir.Mod) {
 
 func (e *Emitter) CmpEqEmit(out *strings.Builder, c ir.CmpEq) {
 	instr := "icmp eq"
-	if types.IsFloat(c.Left.Type) {
+	if types.IsFloat(types.Underlying(c.Left.Type)) {
 		instr = "fcmp oeq"
 	}
 	fmt.Fprintf(out, "%s = %s %s %s, %s", e.ValueIDEmit(c.Dest), instr, e.TypeEmit(c.Left.Type), e.OperandEmit(c.Left), e.OperandEmit(c.Right))
@@ -840,7 +840,7 @@ func (e *Emitter) CmpEqEmit(out *strings.Builder, c ir.CmpEq) {
 
 func (e *Emitter) CmpNeEmit(out *strings.Builder, c ir.CmpNe) {
 	instr := "icmp ne"
-	if types.IsFloat(c.Left.Type) {
+	if types.IsFloat(types.Underlying(c.Left.Type)) {
 		instr = "fcmp une"
 	}
 	fmt.Fprintf(out, "%s = %s %s %s, %s", e.ValueIDEmit(c.Dest), instr, e.TypeEmit(c.Left.Type), e.OperandEmit(c.Left), e.OperandEmit(c.Right))

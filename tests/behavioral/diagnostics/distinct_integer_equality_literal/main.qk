@@ -1,0 +1,6 @@
+module main
+let Count = distinct(i32)
+let main() {
+  let value = 1.(Count)
+  assert(value == 1)
+}

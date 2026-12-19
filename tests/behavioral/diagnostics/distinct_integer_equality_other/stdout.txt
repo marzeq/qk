@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:6:10
+   4 |   let value = 1.(Count)
+   5 |   let raw: i32 = 1
+   6 |   assert(value != raw)
+     |          ^^^^^^^^^^^^
+   7 | }
+   8 | 
+
+distinct numeric values can only be compared for equality with the same type

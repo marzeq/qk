@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:10
+   3 | let main() {
+   4 |   let value = 1.(Count)
+   5 |   assert(value == 1)
+     |          ^^^^^^^^^^
+   6 | }
+   7 | 
+
+distinct numeric values can only be compared for equality with the same type
