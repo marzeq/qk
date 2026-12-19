@@ -2105,12 +2105,17 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				n.SetType(types.ErrorType{})
 				break
 			}
-			if _, ok := types.Underlying(t1).(types.SliceType); ok && !t1.Equals(types.StrType()) {
+			if t1.Equals(types.StrType()) || t2.Equals(types.StrType()) {
+				v.errorf(n, "string values cannot be compared for equality; use the eq method")
+				n.SetType(types.ErrorType{})
+				break
+			}
+			if _, ok := types.Underlying(t1).(types.SliceType); ok {
 				v.errorf(n, "slice values cannot be compared for equality")
 				n.SetType(types.ErrorType{})
 				break
 			}
-			if _, ok := types.Underlying(t2).(types.SliceType); ok && !t2.Equals(types.StrType()) {
+			if _, ok := types.Underlying(t2).(types.SliceType); ok {
 				v.errorf(n, "slice values cannot be compared for equality")
 				n.SetType(types.ErrorType{})
 				break

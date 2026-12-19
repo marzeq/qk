@@ -1,0 +1,7 @@
+module main
+let matches(): bool {
+  let a: str = "a"
+  let b: str = "b"
+  return a != b
+}
+let main() { let x = $matches(); let _ = x }

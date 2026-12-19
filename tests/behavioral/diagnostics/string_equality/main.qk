@@ -1,0 +1,6 @@
+module main
+let main() {
+  let a: str = "a"
+  let b: str = "a"
+  assert(a == b)
+}

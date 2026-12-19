@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:10
+   3 |   let a: str = "a"
+   4 |   let b: str = "b"
+   5 |   return a != b
+     |          ^^^^^^
+   6 | }
+   7 | let main() { let x = $matches(); let _ = x }
+
+string values cannot be compared for equality; use the eq method

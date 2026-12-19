@@ -58,10 +58,10 @@ func TestCoreBuildArgsAvailableAtCompileTime(t *testing.T) {
 	const source = `module main
 import core.build
 $if len(core.build.args) != 4 { compiler_error("wrong argument count") }
-$if core.build.args[0] != "." { compiler_error("wrong package argument") }
-$if core.build.args[1] != "two words" { compiler_error("wrong spaced argument") }
-$if core.build.args[2] != "a\\b\"c" { compiler_error("wrong escaped argument") }
-$if core.build.args[3] != "" { compiler_error("wrong empty argument") }
+$if !core.build.args[0].eq(".") { compiler_error("wrong package argument") }
+$if !core.build.args[1].eq("two words") { compiler_error("wrong spaced argument") }
+$if !core.build.args[2].eq("a\\b\"c") { compiler_error("wrong escaped argument") }
+$if !core.build.args[3].eq("") { compiler_error("wrong empty argument") }
 let main() {}
 `
 	_, err := runFrontend(

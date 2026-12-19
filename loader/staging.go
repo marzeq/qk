@@ -1412,6 +1412,9 @@ func (s *stageSelector) evaluateBinary(node *parser.BinaryOpNode) (stageValue, b
 		}
 		return stageValue{kind: stageBool, boolean: value}, true, nil
 	case parser.BinaryOpEqual, parser.BinaryOpNotEqual:
+		if left.typ != nil && left.typ.Equals(types.StrType()) || right.typ != nil && right.typ.Equals(types.StrType()) {
+			return stageValue{}, false, shared.NewError(node.Loc, "string values cannot be compared for equality; use the eq method")
+		}
 		equal := stageEqual(left, right)
 		if node.Op == parser.BinaryOpNotEqual {
 			equal = !equal

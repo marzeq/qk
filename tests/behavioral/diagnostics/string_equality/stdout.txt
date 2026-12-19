@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:10
+   3 |   let a: str = "a"
+   4 |   let b: str = "a"
+   5 |   assert(a == b)
+     |          ^^^^^^
+   6 | }
+   7 | 
+
+string values cannot be compared for equality; use the eq method

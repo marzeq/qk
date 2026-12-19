@@ -520,7 +520,7 @@ let Mode = enum { First, Second }
 let inspect_record(): bool {
   let shape = core.types.inspect(Record)
   let members = core.types.inspect(Mode)
-  return shape.kind == "struct" && len(shape.fields) == 2 && shape.fields[0].name == "value" && shape.fields[0].field_type == i32 && members.kind == "enum" && len(members.members) == 2 && members.members[1].name == "Second"
+  return shape.kind.eq("struct") && len(shape.fields) == 2 && shape.fields[0].name.eq("value") && shape.fields[0].field_type == i32 && members.kind.eq("enum") && len(members.members) == 2 && members.members[1].name.eq("Second")
 }
 
 let Inspected: bool = $inspect_record()
@@ -644,7 +644,7 @@ let builder_signature(): bool {
   packed.set_packed(true)
   let Packed = packed.finish()
   let shape = core.types.inspect(built)
-  return sizeof(built) == sizeof(i32) && expanded != built && builder.finish() == built && len(builder.fields()) == 1 && builder.fields()[0].field_type == i32 && sizeof(Packed) == 5 && shape.kind == "struct" && len(shape.fields) == 1 && shape.fields[0].field_type == i32
+  return sizeof(built) == sizeof(i32) && expanded != built && builder.finish() == built && len(builder.fields()) == 1 && builder.fields()[0].field_type == i32 && sizeof(Packed) == 5 && shape.kind.eq("struct") && len(shape.fields) == 1 && shape.fields[0].field_type == i32
 }
 let field_size(): usz {
   let field: core.types.FieldSpec = .{ name="value", field_type=i32 }

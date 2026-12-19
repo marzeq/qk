@@ -1,0 +1,6 @@
+module main
+let matches(): bool = "hello".eq("hello") && !"hello".eq("other")
+let main() {
+  assert(matches())
+  assert($matches())
+}
