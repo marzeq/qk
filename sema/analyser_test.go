@@ -363,3 +363,46 @@ func TestSliceEqualityIsRejected(t *testing.T) {
 		})
 	}
 }
+
+func TestUntaggedUnionEqualityIsRejected(t *testing.T) {
+	for _, tc := range []struct {
+		name, expression string
+		reject           bool
+	}{
+		{"equal", "a == b", true},
+		{"not equal", "a != b", true},
+		{"pointer equal", "a.& == b.&", false},
+		{"field equal", "a.value == b.value", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "module main\nlet Bits = union { value: i32, other: u32 }\nlet main() {\nlet a = Bits.{value = 1}\nlet b = Bits.{value = 1}\nlet result = " + tc.expression + "\nlet _ = result\n}\n"
+			tokens, err := tokeniser.NewTokeniser(source, "untagged_equality.qk").Tokenise()
+			if err != nil {
+				t.Fatal(err)
+			}
+			root, err := parser.NewParser(tokens).Parse()
+			if err != nil {
+				t.Fatal(err)
+			}
+			analyser := NewAnalyser()
+			analyser.AnalyseModule(root, "main", false)
+			if len(analyser.Errors()) != 0 {
+				t.Fatal(analyser.Errors())
+			}
+			attributor := analyser.NewAttributor()
+			attributor.AttributeModule(root)
+			if len(attributor.Errors()) != 0 {
+				t.Fatal(attributor.Errors())
+			}
+			validator := analyser.NewValidator()
+			validator.ValidateModule(root)
+			if tc.reject {
+				if len(validator.Errors()) != 1 || !strings.Contains(validator.Errors()[0].Error(), "untagged union values cannot be compared for equality") {
+					t.Fatalf("unexpected errors: %v", validator.Errors())
+				}
+			} else if len(validator.Errors()) != 0 {
+				t.Fatalf("unexpected errors: %v", validator.Errors())
+			}
+		})
+	}
+}

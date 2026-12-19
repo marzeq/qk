@@ -1,0 +1,7 @@
+module main
+let Bits = union { value: i32, other: u32 }
+let main() {
+  let a = Bits.{value = 1}
+  let b = Bits.{value = 1}
+  assert(a == b)
+}

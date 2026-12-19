@@ -2099,6 +2099,16 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				}
 				break
 			}
+			if _, ok := types.Underlying(t1).(types.UnionType); ok {
+				v.errorf(n, "untagged union values cannot be compared for equality")
+				n.SetType(types.ErrorType{})
+				break
+			}
+			if _, ok := types.Underlying(t2).(types.UnionType); ok {
+				v.errorf(n, "untagged union values cannot be compared for equality")
+				n.SetType(types.ErrorType{})
+				break
+			}
 			if structure, ok := types.Underlying(t1).(types.StructType); ok && structure.TaggedUnion == nil {
 				v.errorf(n, "struct values cannot be compared for equality")
 				n.SetType(types.ErrorType{})
