@@ -2085,6 +2085,15 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		case parser.BinaryOpEqual,
 			parser.BinaryOpNotEqual:
 
+			if !leftNil && !rightNil {
+				_, leftTrait := types.Underlying(t1).(types.TraitPointerType)
+				_, rightTrait := types.Underlying(t2).(types.TraitPointerType)
+				if leftTrait || rightTrait {
+					v.errorf(n, "dynamic trait pointers cannot be compared for equality except with nil")
+					n.SetType(types.ErrorType{})
+					break
+				}
+			}
 			if info, tagged := types.TaggedUnion(t1); tagged && t1.Equals(t2) {
 				// Payload comparability depends on concrete type arguments. Defer
 				// this template so specialization validates the resolved payloads.

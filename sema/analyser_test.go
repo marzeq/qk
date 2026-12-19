@@ -406,3 +406,44 @@ func TestUntaggedUnionEqualityIsRejected(t *testing.T) {
 		})
 	}
 }
+
+func TestTraitPointerEqualityIsRejectedExceptNil(t *testing.T) {
+	for _, tc := range []struct {
+		name, expression string
+		reject           bool
+	}{
+		{"equal", "a == b", true}, {"not equal", "a != b", true},
+		{"equal nil", "a == nil", false}, {"nil not equal", "nil != a", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "module main\nlet T = trait { let value(self): i32 }\nlet compare(a: *dyn T, b: *dyn T): bool = " + tc.expression + "\nlet main() {}\n"
+			tokens, err := tokeniser.NewTokeniser(source, "trait_equality.qk").Tokenise()
+			if err != nil {
+				t.Fatal(err)
+			}
+			root, err := parser.NewParser(tokens).Parse()
+			if err != nil {
+				t.Fatal(err)
+			}
+			analyser := NewAnalyser()
+			analyser.AnalyseModule(root, "main", false)
+			if len(analyser.Errors()) != 0 {
+				t.Fatal(analyser.Errors())
+			}
+			attributor := analyser.NewAttributor()
+			attributor.AttributeModule(root)
+			if len(attributor.Errors()) != 0 {
+				t.Fatal(attributor.Errors())
+			}
+			validator := analyser.NewValidator()
+			validator.ValidateModule(root)
+			if tc.reject {
+				if len(validator.Errors()) != 1 || !strings.Contains(validator.Errors()[0].Error(), "dynamic trait pointers cannot be compared for equality except with nil") {
+					t.Fatalf("unexpected errors: %v", validator.Errors())
+				}
+			} else if len(validator.Errors()) != 0 {
+				t.Fatalf("unexpected errors: %v", validator.Errors())
+			}
+		})
+	}
+}

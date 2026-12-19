@@ -1,0 +1,10 @@
+module main
+let main() {
+  let value: i32 = 1
+  let present: any = value.&.(any)
+  let absent: any = nil
+  assert(present != nil && nil != present)
+  assert(!(present == nil) && !(nil == present))
+  assert(absent == nil && nil == absent)
+  assert(!(absent != nil) && !(nil != absent))
+}

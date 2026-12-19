@@ -1,0 +1,7 @@
+module main
+let main() {
+  let value: i32 = 1
+  let a: any = value.&.(any)
+  let b: any = value.&.(any)
+  assert(a == b)
+}
