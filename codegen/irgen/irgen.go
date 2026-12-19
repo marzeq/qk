@@ -1043,6 +1043,9 @@ func (g *Generator) generateDeclaration(node *parser.DeclarationNode) {
 	}
 
 	value := g.GenerateExpr(node.Value)
+	if g.currentBlockHasTerminator() {
+		return
+	}
 	g.Emit(ir.Store{Slot: slot, Value: value})
 }
 

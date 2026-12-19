@@ -1,0 +1,9 @@
+Warning: <CASE>/main.qk:4:7
+   2 | 
+   3 | let f(flag: bool): i32 {
+   4 |   let x: i32 = if flag { return 1 } else { return 2 }
+     |       ^
+   5 | }
+   6 | let g(flag: bool): i32 {
+
+unused variable "x"

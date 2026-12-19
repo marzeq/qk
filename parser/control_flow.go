@@ -33,6 +33,8 @@ func NodeFallsThrough(node Node) bool {
 		return n.Keyword != tokeniser.KeywordReturn &&
 			n.Keyword != tokeniser.KeywordBreak &&
 			n.Keyword != tokeniser.KeywordContinue
+	case *DeclarationNode:
+		return n.Value == nil || NodeFallsThrough(n.Value)
 	case *BlockNode:
 		for _, child := range n.Body {
 			if !NodeFallsThrough(child) {

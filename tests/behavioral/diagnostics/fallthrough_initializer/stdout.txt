@@ -1,0 +1,12 @@
+Error: <CASE>/main.qk:2:33
+   1 | module main
+   2 | let incomplete(flag: bool): i32 {
+     |                                 ^
+   3 |   let x: i32 = if flag { return 1 } else { 2 }
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   4 | }
+     | ^
+   5 | let main() {}
+   6 | 
+
+non-void function may fall through without returning a value

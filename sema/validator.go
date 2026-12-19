@@ -364,7 +364,11 @@ func (v *Validator) validateNode(node parser.Node) {
 		}
 		if n.Name == "_" {
 			if n.Value != nil {
-				v.validateValueExpr(n.Value)
+				if parser.NodeFallsThrough(n.Value) {
+					v.validateValueExpr(n.Value)
+				} else {
+					v.validateExpr(n.Value)
+				}
 			}
 			break
 		}

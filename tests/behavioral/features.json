@@ -22,7 +22,7 @@
     },
     {
       "name": "control flow",
-      "positive": ["control_flow/loops_and_defer", "control_flow/custom_iteration"],
+      "positive": ["control_flow/loops_and_defer", "control_flow/returning_initializer", "control_flow/custom_iteration"],
       "negativeNotApplicable": true
     },
     {
@@ -119,7 +119,7 @@
     {
       "name": "control-flow diagnostics",
       "positive": ["control_flow/loops_and_defer"],
-      "negative": ["diagnostics/invalid_control_flow", "diagnostics/missing_return"]
+      "negative": ["diagnostics/invalid_control_flow", "diagnostics/missing_return", "diagnostics/fallthrough_initializer"]
     },
     {
       "name": "match diagnostics",

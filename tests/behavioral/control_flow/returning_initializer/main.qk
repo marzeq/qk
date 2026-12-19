@@ -1,0 +1,30 @@
+module main
+
+let f(flag: bool): i32 {
+  let x: i32 = if flag { return 1 } else { return 2 }
+}
+let g(flag: bool): i32 {
+  let _: i32 = if flag { return 3 } else { return 4 }
+}
+let h(flag: bool): i32 {
+  let x: i32 = if flag { return 5 } else { 6 }
+  return x
+}
+let matched(flag: bool): i32 {
+  let _: i32 = match flag {
+    true => { return 7 },
+    false => { return 8 },
+  }
+}
+let block(flag: bool): i32 {
+  let _: i32 = { if flag { return 9 }; return 10 }
+}
+let main() {
+  assert(f(true) == 1 && f(false) == 2)
+  assert(g(true) == 3 && g(false) == 4)
+  assert(h(true) == 5 && h(false) == 6)
+  assert(matched(true) == 7 && matched(false) == 8)
+  assert(block(true) == 9 && block(false) == 10)
+  assert($matched(false) == 8 && $block(true) == 9)
+  assert($f(true) == 1 && $f(false) == 2)
+}
