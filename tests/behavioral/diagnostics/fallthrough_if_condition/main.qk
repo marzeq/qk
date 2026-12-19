@@ -1,0 +1,7 @@
+module main
+let positive(value: i32): bool = value > 0
+let incomplete(first: bool, flag: bool): i32 {
+  if first {}
+  else if positive(if flag { return 1 } else { return 2 }) { return 3 }
+}
+let main() {}

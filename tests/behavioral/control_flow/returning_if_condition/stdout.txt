@@ -1,0 +1,9 @@
+Warning: <CASE>/main.qk:15:7
+  13 | }
+  14 | let expression(flag: bool): i32 {
+  15 |   let value: i32 = if positive(if flag { return 8 } else { return 9 }) { 10 } else { 11 }
+     |       ^^^^^
+  16 | }
+  17 | let expression_elseif(first: bool, flag: bool): i32 {
+
+unused variable "value"

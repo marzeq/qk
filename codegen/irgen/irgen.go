@@ -3373,6 +3373,10 @@ func (g *Generator) generateIfExpr(node *parser.IfNode) ir.Operand {
 		g.Emit(ir.Alloca{Slot: tmpSlot})
 	}
 
+	cond := g.GenerateExpr(node.IfBranch.Condition)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(resultType)
+	}
 	mergeBlock := g.currentFunction.NewBlock("ifexpr.merge")
 	thenBlock := g.currentFunction.NewBlock("ifexpr.then")
 
@@ -3381,7 +3385,6 @@ func (g *Generator) generateIfExpr(node *parser.IfNode) ir.Operand {
 		elseTarget = g.currentFunction.NewBlock("ifexpr.else")
 	}
 
-	cond := g.GenerateExpr(node.IfBranch.Condition)
 	condVal := g.currentFunction.NewValueOfType(types.PrimitiveBool)
 	g.Emit(ir.CmpNe{Dest: condVal, Left: cond, Right: ir.BoolConstOperand(false)})
 	g.Emit(ir.Branch{Cond: ir.ValueOperand(condVal, types.PrimitiveBool), Then: thenBlock.ID, Else: elseTarget.ID})
@@ -3395,8 +3398,14 @@ func (g *Generator) generateIfExpr(node *parser.IfNode) ir.Operand {
 
 	if elseTarget != mergeBlock {
 		g.currentBlock = elseTarget
+		elseReachable := true
 
 		for i, elif := range node.ElseIfBranches {
+			c := g.GenerateExpr(elif.Condition)
+			if g.currentBlockHasTerminator() {
+				elseReachable = false
+				break
+			}
 			thenB := g.currentFunction.NewBlock(fmt.Sprintf("ifexpr.elseif.then.%d", i))
 
 			next := mergeBlock
@@ -3404,7 +3413,6 @@ func (g *Generator) generateIfExpr(node *parser.IfNode) ir.Operand {
 				next = g.currentFunction.NewBlock(fmt.Sprintf("ifexpr.elseif.next.%d", i))
 			}
 
-			c := g.GenerateExpr(elif.Condition)
 			cval := g.currentFunction.NewValueOfType(types.PrimitiveBool)
 			g.Emit(ir.CmpNe{Dest: cval, Left: c, Right: ir.BoolConstOperand(false)})
 			g.Emit(ir.Branch{Cond: ir.ValueOperand(cval, types.PrimitiveBool), Then: thenB.ID, Else: next.ID})
@@ -3419,7 +3427,7 @@ func (g *Generator) generateIfExpr(node *parser.IfNode) ir.Operand {
 			g.currentBlock = next
 		}
 
-		if node.ElseBranch != nil {
+		if elseReachable && node.ElseBranch != nil {
 			v := g.GenerateExpr(node.ElseBranch)
 			if !g.currentBlockHasTerminator() {
 				g.Emit(ir.Store{Slot: tmpSlot, Value: v})
@@ -4511,6 +4519,10 @@ func (g *Generator) generateUnaryExpr(node *parser.UnaryOpNode) ir.Operand {
 }
 
 func (g *Generator) generateIf(node *parser.IfNode) {
+	cond := g.GenerateExpr(node.IfBranch.Condition)
+	if g.currentBlockHasTerminator() {
+		return
+	}
 	mergeBlock := g.currentFunction.NewBlock("if.merge")
 	thenBlock := g.currentFunction.NewBlock("if.then")
 
@@ -4519,7 +4531,6 @@ func (g *Generator) generateIf(node *parser.IfNode) {
 		elseTarget = g.currentFunction.NewBlock("if.else")
 	}
 
-	cond := g.GenerateExpr(node.IfBranch.Condition)
 	condVal := g.currentFunction.NewValueOfType(types.PrimitiveBool)
 	g.Emit(ir.CmpNe{
 		Dest:  condVal,
@@ -4554,6 +4565,10 @@ func (g *Generator) generateElseChain(node *parser.IfNode, startElse *ir.Block, 
 	g.currentBlock = startElse
 
 	for i, elif := range node.ElseIfBranches {
+		cond := g.GenerateExpr(elif.Condition)
+		if g.currentBlockHasTerminator() {
+			return
+		}
 		thenBlock := g.currentFunction.NewBlock(fmt.Sprintf("if.elseif.then.%d", i))
 
 		next := mergeBlock
@@ -4561,7 +4576,6 @@ func (g *Generator) generateElseChain(node *parser.IfNode, startElse *ir.Block, 
 			next = g.currentFunction.NewBlock(fmt.Sprintf("if.elseif.next.%d", i))
 		}
 
-		cond := g.GenerateExpr(elif.Condition)
 		condVal := g.currentFunction.NewValueOfType(types.PrimitiveBool)
 		g.Emit(ir.CmpNe{
 			Dest:  condVal,

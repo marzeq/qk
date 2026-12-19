@@ -45,15 +45,21 @@ func NodeFallsThrough(node Node) bool {
 		}
 		return true
 	case *IfNode:
-		if n.ElseBranch == nil || NodeFallsThrough(n.IfBranch.Node) {
+		if !NodeFallsThrough(n.IfBranch.Condition) {
+			return false
+		}
+		if NodeFallsThrough(n.IfBranch.Node) {
 			return true
 		}
 		for _, branch := range n.ElseIfBranches {
+			if !NodeFallsThrough(branch.Condition) {
+				return false
+			}
 			if NodeFallsThrough(branch.Node) {
 				return true
 			}
 		}
-		return NodeFallsThrough(n.ElseBranch)
+		return n.ElseBranch == nil || NodeFallsThrough(n.ElseBranch)
 	case *MatchNode:
 		for _, arm := range n.Arms {
 			if NodeFallsThrough(arm.Body) {

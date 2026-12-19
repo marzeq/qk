@@ -1,0 +1,15 @@
+Error: <CASE>/main.qk:3:46
+   1 | module main
+   2 | let positive(value: i32): bool = value > 0
+   3 | let incomplete(first: bool, flag: bool): i32 {
+     |                                              ^
+   4 |   if first {}
+     | ^^^^^^^^^^^^^
+   5 |   else if positive(if flag { return 1 } else { return 2 }) { return 3 }
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   6 | }
+     | ^
+   7 | let main() {}
+   8 | 
+
+non-void function may fall through without returning a value

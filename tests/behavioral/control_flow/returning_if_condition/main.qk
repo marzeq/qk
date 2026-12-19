@@ -1,0 +1,31 @@
+module main
+let mut calls: i32 = 0
+let positive(value: i32): bool { calls += 1; return value > 0 }
+
+let direct(flag: bool): i32 {
+  if positive(if flag { return 1 } else { return 2 }) {
+    return 3
+  }
+}
+let elseif(first: bool, flag: bool): i32 {
+  if first { return 4 }
+  else if positive(if flag { return 5 } else { return 6 }) { return 7 }
+}
+let expression(flag: bool): i32 {
+  let value: i32 = if positive(if flag { return 8 } else { return 9 }) { 10 } else { 11 }
+}
+let expression_elseif(first: bool, flag: bool): i32 {
+  let value: i32 = if first { 12 }
+    else if positive(if flag { return 13 } else { return 14 }) { 15 }
+    else { 16 }
+  return value
+}
+let main() {
+  calls = 0
+  assert(direct(true) == 1 && direct(false) == 2)
+  assert(elseif(true, false) == 4 && elseif(false, true) == 5 && elseif(false, false) == 6)
+  assert(expression(true) == 8 && expression(false) == 9)
+  assert(expression_elseif(true, false) == 12 && expression_elseif(false, true) == 13 && expression_elseif(false, false) == 14)
+  assert(calls == 0)
+  assert($direct(false) == 2 && $elseif(false, true) == 5 && $expression_elseif(true, false) == 12)
+}
