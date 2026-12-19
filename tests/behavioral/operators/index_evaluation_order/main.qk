@@ -1,0 +1,37 @@
+module main
+
+let mut order: i32 = 0
+let mut data: [2]i32 = [10, 20]
+
+let pointer(): *mut i32 { order = order * 10 + 1; return data[0].&mut }
+let index(): isz { order = order * 10 + 2; return 0 }
+let view(): []mut i32 { order = order * 10 + 1; return data[:] }
+let array(): [2]i32 { order = order * 10 + 1; return [10, 20] }
+
+let staged_check(): bool {
+  order = 0
+  let value = pointer()[index()]
+  return value == 10 && order == 12
+}
+
+let main() {
+  order = 0
+  let value = pointer()[index()]
+  assert(value == 10 && order == 12)
+  order = 0
+  pointer()[index()] = 42
+  assert(data[0] == 42 && order == 12)
+  order = 0
+  pointer()[index()] += 1
+  assert(data[0] == 43 && order == 12)
+  order = 0
+  let slice_value = view()[index()]
+  assert(slice_value == 43 && order == 12)
+  order = 0
+  view()[index()] = 10
+  assert(data[0] == 10 && order == 12)
+  order = 0
+  let array_value = array()[index()]
+  assert(array_value == 10 && order == 12)
+  assert($staged_check())
+}

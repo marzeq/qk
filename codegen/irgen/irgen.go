@@ -1906,7 +1906,6 @@ func (g *Generator) generateIndexExpr(node *parser.IndexExprNode) ir.Operand {
 }
 
 func (g *Generator) generateIndexAddress(node *parser.IndexExprNode) ir.Operand {
-	index := g.GenerateExpr(node.Index)
 	var base ir.Operand
 	arrayObject := false
 	switch subjectType := types.Underlying(node.Subject.GetType()).(type) {
@@ -1937,6 +1936,7 @@ func (g *Generator) generateIndexAddress(node *parser.IndexExprNode) ir.Operand 
 		panic(fmt.Sprintf("cannot generate index expression for %T", subjectType))
 	}
 
+	index := g.GenerateExpr(node.Index)
 	elementPtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: node.GetType()})
 	g.Emit(ir.ElementAddress{
 		Dest:        elementPtrID,
