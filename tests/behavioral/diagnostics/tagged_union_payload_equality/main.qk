@@ -1,0 +1,7 @@
+module main
+let Result = union(@auto) { Ok(i32), Error(str) }
+let main() {
+  let a = Result.Ok(1)
+  let b = Result.Ok(1)
+  assert(a == b)
+}

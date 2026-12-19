@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:3:61
+   1 | module main
+   2 | let Option($T: type) = union(@auto) { Some(T), None }
+   3 | let option_eq($T: type, a: Option(T), b: Option(T)): bool = a == b
+     |                                                             ^^^^^^
+   4 | let TextOption: type = Option(str)
+   5 | let main() {
+
+tagged union equality requires comparable payloads: variant Some field 0 has type str

@@ -2085,6 +2085,20 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		case parser.BinaryOpEqual,
 			parser.BinaryOpNotEqual:
 
+			if info, tagged := types.TaggedUnion(t1); tagged && t1.Equals(t2) {
+				// Payload comparability depends on concrete type arguments. Defer
+				// this template so specialization validates the resolved payloads.
+				if v.validatingTemplate && types.HasTypeParameter(t1) && v.currentFunction != nil {
+					if template := v.analyser.parameterizedFunctions[v.currentFunction]; template != nil {
+						template.node.DeferredStage = true
+					}
+				}
+				if variant, field, fieldType, ok := unsupportedTaggedEqualityPayload(info); !ok {
+					v.errorf(n, "tagged union equality requires comparable payloads: variant %s field %s has type %v", variant, field, fieldType)
+					n.SetType(types.ErrorType{})
+				}
+				break
+			}
 			if structure, ok := types.Underlying(t1).(types.StructType); ok && structure.TaggedUnion == nil {
 				v.errorf(n, "struct values cannot be compared for equality")
 				n.SetType(types.ErrorType{})
@@ -3161,6 +3175,33 @@ func (v *Validator) requireExpressionValue(node parser.ExpressionNode) bool {
 		return false
 	}
 	return true
+}
+
+// Tagged union equality follows the ordinary equality rules for payloads.
+func unsupportedTaggedEqualityPayload(info *types.TaggedUnionInfo) (variant, field string, fieldType types.Type, ok bool) {
+	for _, v := range info.Variants {
+		for _, f := range v.Fields {
+			if !taggedEqualityComparable(f.R) {
+				return v.Name, f.L, f.R, false
+			}
+		}
+	}
+	return "", "", nil, true
+}
+
+func taggedEqualityComparable(t types.Type) bool {
+	if info, ok := types.TaggedUnion(t); ok {
+		_, _, _, comparable := unsupportedTaggedEqualityPayload(info)
+		return comparable
+	}
+	switch ty := types.Underlying(t).(type) {
+	case types.PrimitiveType:
+		return ty != types.PrimitiveVoid
+	case types.PointerType, types.EnumType, types.FlagsType, types.TypeParameter:
+		return true
+	default:
+		return false
+	}
 }
 
 func (v *Validator) validateExprWithExpected(node parser.ExpressionNode, expected types.Type) (result parser.ExpressionNode) {

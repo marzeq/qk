@@ -4080,7 +4080,92 @@ func (g *Generator) generateBinaryExpr(node *parser.BinaryOpNode) ir.Operand {
 
 	left := g.GenerateExpr(node.Operand1)
 	right := g.GenerateExpr(node.Operand2)
+	if node.Op == parser.BinaryOpEqual || node.Op == parser.BinaryOpNotEqual {
+		if info, ok := types.TaggedUnion(left.Type); ok {
+			equal := g.generateTaggedUnionEquality(left, right, info)
+			if node.Op == parser.BinaryOpNotEqual {
+				result := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+				g.Emit(ir.LogicalNot{Dest: result, Operand: equal})
+				return ir.ValueOperand(result, types.PrimitiveBool)
+			}
+			return equal
+		}
+	}
 	return g.emitBinaryOperation(node.Op, left, right, node.GetType())
+}
+
+// generateTaggedUnionEquality reads payloads only after the tags match and the
+// active variant is known. Each operand has already been evaluated once.
+func (g *Generator) generateTaggedUnionEquality(left, right ir.Operand, info *types.TaggedUnionInfo) ir.Operand {
+	leftSlot := g.currentFunction.NewSlot(left.Type, "union.eq.left")
+	rightSlot := g.currentFunction.NewSlot(right.Type, "union.eq.right")
+	resultSlot := g.currentFunction.NewSlot(types.PrimitiveBool, "union.eq.result")
+	g.Emit(ir.Alloca{Slot: leftSlot})
+	g.Emit(ir.Store{Slot: leftSlot, Value: left})
+	g.Emit(ir.Alloca{Slot: rightSlot})
+	g.Emit(ir.Store{Slot: rightSlot, Value: right})
+	g.Emit(ir.Alloca{Slot: resultSlot})
+	g.Emit(ir.Store{Slot: resultSlot, Value: ir.BoolConstOperand(false)})
+	leftTag := g.loadTaggedUnionTag(leftSlot, left.Type, info.Tag)
+	rightTag := g.loadTaggedUnionTag(rightSlot, right.Type, info.Tag)
+	tagsEqual := g.emitBinaryOperation(parser.BinaryOpEqual, leftTag, rightTag, types.PrimitiveBool)
+	dispatch := g.currentFunction.NewBlock("union.eq.dispatch")
+	end := g.currentFunction.NewBlock("union.eq.end")
+	g.Emit(ir.Branch{Cond: tagsEqual, Then: dispatch.ID, Else: end.ID})
+	g.currentBlock = dispatch
+	for _, variant := range info.Variants {
+		match := g.currentFunction.NewBlock("union.eq.variant")
+		next := g.currentFunction.NewBlock("union.eq.next")
+		isVariant := g.emitBinaryOperation(parser.BinaryOpEqual, leftTag, ir.IntConstOperand(variant.TagValue, info.Tag), types.PrimitiveBool)
+		g.Emit(ir.Branch{Cond: isVariant, Then: match.ID, Else: next.ID})
+		g.currentBlock = match
+		equal := ir.BoolConstOperand(true)
+		if len(variant.Fields) != 0 {
+			leftVariant := g.taggedUnionVariantPointer(leftSlot, left.Type, variant)
+			rightVariant := g.taggedUnionVariantPointer(rightSlot, right.Type, variant)
+			for _, field := range variant.Fields {
+				l := g.loadTaggedUnionField(leftVariant, field.L, field.R)
+				r := g.loadTaggedUnionField(rightVariant, field.L, field.R)
+				var fieldEqual ir.Operand
+				if nested, ok := types.TaggedUnion(field.R); ok {
+					fieldEqual = g.generateTaggedUnionEquality(l, r, nested)
+				} else {
+					fieldEqual = g.emitBinaryOperation(parser.BinaryOpEqual, l, r, types.PrimitiveBool)
+				}
+				equal = g.emitBinaryOperation(parser.BinaryOpBitwiseAnd, equal, fieldEqual, types.PrimitiveBool)
+			}
+		}
+		g.Emit(ir.Store{Slot: resultSlot, Value: equal})
+		g.Emit(ir.Jump{Target: end.ID})
+		g.currentBlock = next
+	}
+	g.Emit(ir.Jump{Target: end.ID})
+	g.currentBlock = end
+	result := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+	g.Emit(ir.Load{Dest: result, Slot: resultSlot})
+	return ir.ValueOperand(result, types.PrimitiveBool)
+}
+
+func (g *Generator) taggedUnionVariantPointer(slot ir.SlotID, unionType types.Type, variant types.TaggedUnionVariant) ir.Operand {
+	storage := types.Underlying(unionType).(types.StructType)
+	base := g.currentFunction.NewValueOfType(types.PointerType{Base: unionType})
+	g.Emit(ir.AddressOf{Dest: base, Slot: slot})
+	payloadType := storage.Fields[1].R
+	payload := g.currentFunction.NewValueOfType(types.PointerType{Base: payloadType})
+	g.Emit(ir.FieldAddress{Dest: payload, Base: ir.ValueOperand(base, types.PointerType{Base: unionType}), Field: "$payload"})
+	variantType := types.StructType{Fields: variant.Fields}
+	ptr := g.currentFunction.NewValueOfType(types.PointerType{Base: variantType})
+	g.Emit(ir.FieldAddress{Dest: ptr, Base: ir.ValueOperand(payload, types.PointerType{Base: payloadType}), Field: variant.Name})
+	return ir.ValueOperand(ptr, types.PointerType{Base: variantType})
+}
+
+func (g *Generator) loadTaggedUnionField(variant ir.Operand, name string, fieldType types.Type) ir.Operand {
+	pointerType := types.PointerType{Base: fieldType}
+	ptr := g.currentFunction.NewValueOfType(pointerType)
+	g.Emit(ir.FieldAddress{Dest: ptr, Base: variant, Field: name})
+	value := g.currentFunction.NewValueOfType(fieldType)
+	g.Emit(ir.LoadPtr{Dest: value, Ptr: ir.ValueOperand(ptr, pointerType)})
+	return ir.ValueOperand(value, fieldType)
 }
 
 func isNilTraitComparison(nilNode, traitNode parser.ExpressionNode) bool {

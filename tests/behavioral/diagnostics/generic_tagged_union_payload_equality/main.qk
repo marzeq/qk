@@ -1,0 +1,8 @@
+module main
+let Option($T: type) = union(@auto) { Some(T), None }
+let option_eq($T: type, a: Option(T), b: Option(T)): bool = a == b
+let TextOption: type = Option(str)
+let main() {
+  let value = TextOption.Some("a")
+  assert(option_eq(str, value, value))
+}

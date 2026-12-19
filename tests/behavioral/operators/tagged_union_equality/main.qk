@@ -1,0 +1,36 @@
+module main
+
+let Result = union(@auto) { Ok(i32), Pair(left: i32, right: bool), Float(f64), Cancelled }
+let Option($T: type) = union(@auto) { Some(T), None }
+let IntOption: type = Option(i32)
+let option_eq($T: type, a: Option(T), b: Option(T)): bool = a == b
+let Wrapper = union(@auto) { Value(Result), Empty }
+let mut calls: i32 = 0
+let make(): Result { calls += 1; return Result.Ok(1) }
+let staged_check(): bool {
+  return Result.Ok(1) == Result.Ok(1) && Result.Ok(1) != Result.Ok(2) && Result.Ok(1) != Result.Cancelled && Result.Cancelled == Result.Cancelled && Result.Pair(1, true) != Result.Pair(1, false) && Wrapper.Value(Result.Ok(2)) == Wrapper.Value(Result.Ok(2))
+}
+let main() {
+  assert(IntOption.Some(1) == IntOption.Some(1))
+  assert(option_eq(i32, IntOption.Some(1), IntOption.Some(1)))
+  assert(IntOption.Some(1) != IntOption.None)
+  let a = Result.Ok(1)
+  let b = Result.Ok(1)
+  assert(a == b)
+  assert(!(a != b))
+  assert(a != Result.Ok(2))
+  assert(a != Result.Cancelled)
+  assert(Result.Cancelled == Result.Cancelled)
+  assert(Result.Pair(1, true) == Result.Pair(1, true))
+  assert(Result.Pair(1, true) != Result.Pair(1, false))
+  assert(Wrapper.Value(a) == Wrapper.Value(b))
+  assert(Wrapper.Value(a) != Wrapper.Value(Result.Ok(2)))
+  assert(Wrapper.Empty == Wrapper.Empty)
+  let zero: f64 = 0.0
+  let nan = zero / zero
+  let n = Result.Float(nan)
+  assert(!(n == n) && n != n)
+  assert(make() == make())
+  assert(calls == 2)
+  assert($staged_check())
+}
