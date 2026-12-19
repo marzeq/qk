@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:10
+   3 |   let a: [2]i32 = [1, 2]
+   4 |   let b: [2]i32 = [1, 2]
+   5 |   assert(a == b)
+     |          ^^^^^^
+   6 | }
+   7 | 
+
+array values cannot be compared for equality
