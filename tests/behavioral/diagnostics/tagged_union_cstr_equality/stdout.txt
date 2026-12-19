@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:6:10
+   4 |   let a = Result.Ok(c"a")
+   5 |   let b = Result.Ok(c"a")
+   6 |   assert(a == b)
+     |          ^^^^^^
+   7 | }
+   8 | 
+
+tagged union equality requires comparable payloads: variant Ok field 0 has type cstr

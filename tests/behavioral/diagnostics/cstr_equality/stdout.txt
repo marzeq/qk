@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:10
+   3 |   let a = c"a\0x"
+   4 |   let b = c"a\0y"
+   5 |   assert(a == b)
+     |          ^^^^^^
+   6 | }
+   7 | 
+
+cstr values cannot be compared for equality; use the eq method or cast to a pointer

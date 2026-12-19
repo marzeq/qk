@@ -29,9 +29,7 @@ func (a *Analyser) predefineBuiltins() {
 
 	a.universe.Define(symbols.NewType("str", types.StrType()))
 
-	a.universe.Define(symbols.NewType("cstr", types.PointerType{
-		Base: types.PrimitiveU8,
-	}))
+	a.universe.Define(symbols.NewType("cstr", types.CStrType()))
 	panicSymbol := symbols.NewFunction("panic", &symbols.FunctionSignature{
 		Parameters:         []types.Type{types.StrType()},
 		RequiredParameters: 1,

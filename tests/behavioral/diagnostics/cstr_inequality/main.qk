@@ -1,0 +1,6 @@
+module main
+let main() {
+  let a = c"a\0x"
+  let b = c"a\0y"
+  assert(a != b)
+}

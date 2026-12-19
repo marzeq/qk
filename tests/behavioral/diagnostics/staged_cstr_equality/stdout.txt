@@ -1,0 +1,8 @@
+Error: <CASE>/main.qk:2:39
+   1 | module main
+   2 | let compare(a: cstr, b: cstr): bool = a == b
+     |                                       ^^^^^^
+   3 | let main() { assert($compare(c"a", c"a")) }
+   4 | 
+
+cstr values cannot be compared for equality; use the eq method or cast to a pointer

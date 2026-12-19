@@ -2087,6 +2087,11 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 			parser.BinaryOpNotEqual:
 
 			if !leftNil && !rightNil {
+				if t1.Equals(types.CStrType()) || t2.Equals(types.CStrType()) {
+					v.errorf(n, "cstr values cannot be compared for equality; use the eq method or cast to a pointer")
+					n.SetType(types.ErrorType{})
+					break
+				}
 				_, leftTrait := types.Underlying(t1).(types.TraitPointerType)
 				_, rightTrait := types.Underlying(t2).(types.TraitPointerType)
 				if leftTrait || rightTrait {
@@ -3212,6 +3217,9 @@ func unsupportedTaggedEqualityPayload(info *types.TaggedUnionInfo) (variant, fie
 }
 
 func taggedEqualityComparable(t types.Type) bool {
+	if t.Equals(types.CStrType()) {
+		return false
+	}
 	if info, ok := types.TaggedUnion(t); ok {
 		_, _, _, comparable := unsupportedTaggedEqualityPayload(info)
 		return comparable

@@ -1,0 +1,14 @@
+module main
+
+let check(): bool {
+  let a = c"a\0x"
+  let b = c"a\0y"
+  let empty: cstr = nil
+  let pa = a.(*u8)
+  let pb = b.(*u8)
+  return a.eq(b) && pa != pb && pa == a.(*u8) && empty == nil && nil == empty && a != nil && nil != a
+}
+let main() {
+  assert(check())
+  assert($check())
+}

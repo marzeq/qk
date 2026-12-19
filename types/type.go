@@ -395,6 +395,11 @@ func StrType() DefinedType {
 	}
 }
 
+// CStrType is a nominal pointer to null-terminated bytes.
+func CStrType() DefinedType {
+	return DefinedType{Name: "cstr", Underlying: PointerType{Base: PrimitiveU8}}
+}
+
 // AliasRef represents a recursive reference to a named type while that type is
 // being resolved. It is only constructed for cycles behind pointer indirection.
 type AliasRef struct {
@@ -823,6 +828,18 @@ func (p PrimitiveType) CanCoerceTo(other Type) bool {
 
 // CanCoerceForTarget checks implicit conversions using the selected pointer width.
 func CanCoerceForTarget(from, to Type, pointerBits int) bool {
+	// Preserve byte-pointer interoperability while keeping cstr distinct for
+	// operations whose meaning depends on its string semantics.
+	if from.Equals(CStrType()) {
+		if pointer, ok := to.(PointerType); ok {
+			return Underlying(from).(PointerType).CanCoerceTo(pointer)
+		}
+	}
+	if to.Equals(CStrType()) {
+		if pointer, ok := from.(PointerType); ok {
+			return pointer.CanCoerceTo(Underlying(to))
+		}
+	}
 	if p, ok := from.(PrimitiveType); ok {
 		if q, ok := to.(PrimitiveType); ok && IsInteger(p) {
 			if IsInteger(q) {

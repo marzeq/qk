@@ -1,0 +1,3 @@
+module main
+let compare(a: cstr, b: cstr): bool = a == b
+let main() { assert($compare(c"a", c"a")) }
