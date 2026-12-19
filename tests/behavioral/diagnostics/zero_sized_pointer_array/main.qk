@@ -1,0 +1,10 @@
+module main
+
+let Empty = struct {}
+let Nested = struct { value: Empty }
+
+let main() {
+  let value: [0]i32 = []
+  let p = value.&
+  let _ = p - p
+}

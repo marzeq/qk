@@ -1,0 +1,13 @@
+module main
+
+let Empty = struct {}
+
+let distance(): isz {
+  let value = Empty.{}
+  let p = value.&
+  return p - p
+}
+
+let main() {
+  let _ = $distance()
+}

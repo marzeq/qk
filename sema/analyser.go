@@ -17,6 +17,7 @@ type moduleState struct {
 
 type Analyser struct {
 	pointerBits                   int
+	targetTriple                  string
 	universe                      *symbols.Scope
 	current                       *symbols.Scope
 	modules                       map[string]*symbols.Module
@@ -49,7 +50,10 @@ type Analyser struct {
 	initializationDependencies    map[*symbols.Symbol]map[*symbols.Symbol]parser.Node
 }
 
-func (a *Analyser) SetTarget(triple string) { a.pointerBits, _ = qktarget.PointerBits(triple) }
+func (a *Analyser) SetTarget(triple string) {
+	a.targetTriple = triple
+	a.pointerBits, _ = qktarget.PointerBits(triple)
+}
 
 func (a *Analyser) SetStaging(staging bool) { a.staging = staging }
 

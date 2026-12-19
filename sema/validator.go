@@ -11,6 +11,7 @@ import (
 	"github.com/marzeq/qk/parser"
 	"github.com/marzeq/qk/shared"
 	"github.com/marzeq/qk/symbols"
+	qktarget "github.com/marzeq/qk/target"
 	"github.com/marzeq/qk/tokeniser"
 	"github.com/marzeq/qk/types"
 )
@@ -2883,6 +2884,8 @@ func (v *Validator) validatePointerArithmeticBase(node parser.Node, base types.T
 		v.errorf(node, "cannot perform arithmetic on pointer to incomplete type %v", base)
 	} else if _, function := underlying.(types.FunctionType); function {
 		v.errorf(node, "cannot perform arithmetic on function pointer")
+	} else if size, _, err := qktarget.LayoutOf(base, v.analyser.targetTriple); err == nil && size == 0 {
+		v.errorf(node, "cannot perform arithmetic on pointer to zero-sized type %v", base)
 	}
 }
 

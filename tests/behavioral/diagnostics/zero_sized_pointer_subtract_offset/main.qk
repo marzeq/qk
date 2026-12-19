@@ -1,0 +1,10 @@
+module main
+
+let Empty = struct {}
+let Nested = struct { value: Empty }
+
+let main() {
+  let value = Empty.{}
+  let p = value.&
+  let _ = p - 1
+}

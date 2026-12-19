@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:9:11
+   7 |   let value: [0]i32 = []
+   8 |   let p = value.&
+   9 |   let _ = p - p
+     |           ^^^^^
+  10 | }
+  11 | 
+
+cannot perform arithmetic on pointer to zero-sized type [0]i32

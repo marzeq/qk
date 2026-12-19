@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:8:10
+   6 |   let value = Empty.{}
+   7 |   let p = value.&
+   8 |   return p - p
+     |          ^^^^^
+   9 | }
+  10 | 
+
+cannot perform arithmetic on pointer to zero-sized type ..Empty
