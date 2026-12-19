@@ -2105,6 +2105,16 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 				n.SetType(types.ErrorType{})
 				break
 			}
+			if _, ok := types.Underlying(t1).(types.SliceType); ok && !t1.Equals(types.StrType()) {
+				v.errorf(n, "slice values cannot be compared for equality")
+				n.SetType(types.ErrorType{})
+				break
+			}
+			if _, ok := types.Underlying(t2).(types.SliceType); ok && !t2.Equals(types.StrType()) {
+				v.errorf(n, "slice values cannot be compared for equality")
+				n.SetType(types.ErrorType{})
+				break
+			}
 			if types.IsNumeric(t1) && types.IsNumeric(t2) {
 				common := promoteNumericOperands(n.Operand1, n.Operand2, v.analyser.pointerBits)
 				if types.HasError(common) {

@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:10
+   3 |   let a: []i32 = [1, 2]
+   4 |   let b: []i32 = [1, 2]
+   5 |   assert(a == b)
+     |          ^^^^^^
+   6 | }
+   7 | 
+
+slice values cannot be compared for equality
