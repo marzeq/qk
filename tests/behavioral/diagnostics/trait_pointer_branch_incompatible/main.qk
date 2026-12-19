@@ -1,0 +1,10 @@
+module main
+let First = trait {}
+let Second = trait {}
+let main() {
+  let mut value: i32 = 1
+  let m: *mut dyn First = value.&mut.(*mut dyn First)
+  let i: *dyn Second = value.&.(*dyn Second)
+  let result = if true { m } else { i }
+  let _ = result
+}

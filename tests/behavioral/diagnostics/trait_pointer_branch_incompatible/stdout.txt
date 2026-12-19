@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:8:35
+   6 |   let m: *mut dyn First = value.&mut.(*mut dyn First)
+   7 |   let i: *dyn Second = value.&.(*dyn Second)
+   8 |   let result = if true { m } else { i }
+     |                                   ^^^^^
+   9 |   let _ = result
+  10 | }
+
+inconsistent if expression branch types: expected *mut dyn ..First, got *dyn ..Second

@@ -1,0 +1,29 @@
+module main
+
+let Marker = trait { let get(self): i32; let set(*mut self, value: i32) }
+let Value = struct {
+  number: i32,
+  let get(self): i32 = self.number
+  let set(*mut self, value: i32) { self.number = value }
+}
+let choose(flag: bool, m: *mut dyn Marker, i: *dyn Marker) = if flag { m } else { i }
+let choose_return(flag: bool, m: *mut dyn Marker, i: *dyn Marker) { if flag { return m }; return i }
+let check(flag: bool): bool {
+  let mut value = Value.{number = 7}
+  let m: *mut dyn Marker = value.&mut.(*mut dyn Marker)
+  let i: *dyn Marker = m
+  let first = if flag { m } else { i }
+  let reversed = if flag { i } else { m }
+  let nested = if flag { if flag { nil } else { m } } else { i }
+  let matched = match flag { true => m, false => i }
+  let expected: *dyn Marker = first
+  let chosen = choose(true, m, i)
+  let chosen_return = choose_return(false, m, i)
+  return first.get() == 7 && reversed.get() == 7 && matched.get() == 7 && expected.get() == 7 &&
+    (if flag { nested == nil } else { nested.get() == 7 }) &&
+    chosen.get() == 7 && chosen_return.get() == 7
+}
+let main() {
+  assert(check(true) && check(false))
+  assert($check(true) && $check(false))
+}

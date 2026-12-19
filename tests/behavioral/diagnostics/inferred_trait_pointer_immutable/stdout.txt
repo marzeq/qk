@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:9:3
+   7 |   let i: *dyn Marker = m
+   8 |   let result = if true { m } else { i }
+   9 |   result.set(2)
+     |   ^^^^^^^^^^^^^
+  10 | }
+  11 | 
+
+method "set" requires mutable trait access
