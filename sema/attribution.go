@@ -251,7 +251,7 @@ func (a *Attributor) attributeNode(node parser.Node) {
 		a.attributeExpr(n.Start)
 		a.attributeExpr(n.End)
 		if n.Symbol != nil {
-			n.Symbol.Type = types.PrimitiveUsz
+			n.Symbol.Type = rangeIteratorType(n.Start, n.End, a.analyser.pointerBits)
 		}
 		a.attributeNode(n.Body)
 

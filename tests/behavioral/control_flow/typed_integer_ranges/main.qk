@@ -1,0 +1,77 @@
+module main
+
+let mut order: i32 = 0
+let start(): i32 { order = order * 10 + 1; return -2 }
+let end(): i32 { order = order * 10 + 2; return 2 }
+
+let check(): bool {
+  order = 0
+  let mut count: i32 = 0
+  let mut sum: i32 = 0
+  for value in start()..end() {
+    let typed: i32 = value
+    count += 1
+    sum += typed
+  }
+  if count != 4 || sum != -2 || order != 12 { return false }
+
+  count = 0
+  sum = 0
+  for value in -2..=2 @reversed {
+    let typed: isz = value
+    count += 1
+    sum += typed.(i32)
+  }
+  if count != 5 || sum != 0 { return false }
+
+  let low: i8 = -2
+  let high: u8 = 2
+  count = 0
+  sum = 0
+  for value in low..high {
+    let typed: i16 = value
+    count += 1
+    sum += typed.(i32)
+  }
+  if count != 4 || sum != -2 { return false }
+
+  let edge: i8 = 127
+  count = 0
+  for value in edge..129 {
+    let typed: i16 = value
+    count += 1
+    if count > 2 || typed != 126 + count { return false }
+  }
+  if count != 2 { return false }
+
+  let hi: i8 = 127
+  count = 0
+  for value in 126.(i8)..=hi {
+    count += 1
+    if count > 2 || value != (125 + count).(i8) { return false }
+  }
+  if count != 2 { return false }
+
+  let lo: i8 = -128
+  count = 0
+  for value in lo..=-127.(i8) @reversed {
+    count += 1
+    if count > 2 || value != (-126 - count).(i8) { return false }
+  }
+  if count != 2 { return false }
+
+  count = 0
+  for value in 254.(u8)..=255.(u8) {
+    count += 1
+    if count > 2 || value != (253 + count).(u8) { return false }
+  }
+  if count != 2 { return false }
+
+  count = 0
+  for value in 0..3 {
+    let typed: usz = value
+    count += typed.(i32)
+  }
+  return count == 3
+}
+let main() { assert(check()); assert($check()) }

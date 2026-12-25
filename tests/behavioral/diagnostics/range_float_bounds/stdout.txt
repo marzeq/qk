@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:3
+   3 |   let start: f32 = 1.0
+   4 |   let end: f32 = 2.0
+   5 |   for value in start..end { let _ = value }
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   6 | }
+   7 | 
+
+range bounds must be integer types

@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:3
+   3 |   let start: i64 = -1
+   4 |   let end: u64 = 2
+   5 |   for value in start..end { let _ = value }
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   6 | }
+   7 | 
+
+incompatible types for range bounds: i64 and u64

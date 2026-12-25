@@ -1415,24 +1415,50 @@ func (v *Validator) validateRangeFor(n *parser.RangeForNode) {
 		return
 	}
 
-	boundType := types.PromoteNumericForTarget(n.Start.GetType(), n.End.GetType(), v.analyser.pointerBits)
-	if !types.IsInteger(boundType) {
+	if !types.IsInteger(n.Start.GetType()) || !types.IsInteger(n.End.GetType()) {
 		v.errorf(n, "range bounds must be integer types")
+		if n.Symbol != nil {
+			n.Symbol.Type = types.ErrorType{}
+		}
+		v.validateLoopBody(n.Body)
+		return
+	}
+	iteratorType := rangeIteratorType(n.Start, n.End, v.analyser.pointerBits)
+	if types.HasError(iteratorType) {
+		v.errorf(n, "incompatible types for range bounds: %v and %v", n.Start.GetType(), n.End.GetType())
+		if n.Symbol != nil {
+			n.Symbol.Type = types.ErrorType{}
+		}
+		v.validateLoopBody(n.Body)
 		return
 	}
 	if n.Symbol != nil {
-		n.Symbol.Type = types.PrimitiveUsz
-	}
-
-	v.validateLoopBody(n.Body)
-	v.warnIfUnused(n.Symbol, n.NameLoc, shared.WarningUnusedVariable, "variable")
-
-	iteratorType := types.PrimitiveUsz
-	n.Start = v.validateExprWithExpected(n.Start, iteratorType)
-	n.End = v.validateExprWithExpected(n.End, iteratorType)
-	if n.Symbol != nil {
 		n.Symbol.Type = iteratorType
 	}
+
+	n.Start = v.validateExprWithExpected(n.Start, iteratorType)
+	n.End = v.validateExprWithExpected(n.End, iteratorType)
+	v.validateLoopBody(n.Body)
+	v.warnIfUnused(n.Symbol, n.NameLoc, shared.WarningUnusedVariable, "variable")
+}
+
+func rangeIteratorType(start, end parser.ExpressionNode, pointerBits int) types.Type {
+	if types.HasError(start.GetType()) || types.HasError(end.GetType()) || !types.IsInteger(start.GetType()) || !types.IsInteger(end.GetType()) {
+		return types.ErrorType{}
+	}
+	common := promoteNumericOperands(start, end, pointerBits)
+	if !types.IsInteger(common) {
+		return types.ErrorType{}
+	}
+	if types.IsUntyped(common) {
+		for _, bound := range []parser.ExpressionNode{start, end} {
+			if value, ok := staticIntegerValue(bound); ok && value.Sign() < 0 {
+				return types.PrimitiveIsz
+			}
+		}
+		return types.PrimitiveUsz
+	}
+	return common
 }
 
 func (v *Validator) validateForEach(n *parser.ForEachNode) {

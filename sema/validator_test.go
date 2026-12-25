@@ -65,3 +65,19 @@ func TestInlineAsmClobberNames(t *testing.T) {
 		}
 	}
 }
+
+func TestRangeIteratorTypeUsesTargetWidth(t *testing.T) {
+	for _, tc := range []struct {
+		bits int
+		want types.Type
+	}{
+		{32, types.PrimitiveI64},
+		{64, types.PrimitiveIsz},
+	} {
+		start := &parser.IdentifierNode{Type: types.PrimitiveIsz}
+		end := &parser.IdentifierNode{Type: types.PrimitiveU32}
+		if got := rangeIteratorType(start, end, tc.bits); !got.Equals(tc.want) {
+			t.Errorf("%d-bit target: got %v, want %v", tc.bits, got, tc.want)
+		}
+	}
+}
