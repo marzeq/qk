@@ -3355,10 +3355,17 @@ func (g *Generator) generateArrayLiteral(node *parser.SliceLiteralNode, arrayTyp
 
 	if node.RepeatValue == nil {
 		for i, element := range node.Elements {
-			storeElement(ir.IntConstOperand(strconv.Itoa(i), types.PrimitiveUsz), g.GenerateExpr(element))
+			value := g.GenerateExpr(element)
+			if g.currentBlockHasTerminator() {
+				return ir.ZeroConstOperand(node.GetType())
+			}
+			storeElement(ir.IntConstOperand(strconv.Itoa(i), types.PrimitiveUsz), value)
 		}
 	} else if _, noInit := node.RepeatValue.(*parser.NoInitializerNode); !noInit {
 		value := g.GenerateExpr(node.RepeatValue)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 		for i := 0; i < arrayType.Length; i++ {
 			storeElement(ir.IntConstOperand(strconv.Itoa(i), types.PrimitiveUsz), value)
 		}

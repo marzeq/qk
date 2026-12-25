@@ -1,0 +1,32 @@
+module main
+let identity(value: i32): i32 = value
+let mut trace: i32 = 0
+let mark(value: i32): i32 { trace = trace * 10 + value; return value }
+let direct(flag: bool): i32 {
+  let values: [1]i32 = [identity(if flag { return 1 } else { return 2 })]
+  return values[0]
+}
+let repeated(flag: bool): i32 {
+  let values: [2]i32 = [identity(if flag { return 3 } else { return 4 }); 2]
+  return values[0]
+}
+let empty(flag: bool): i32 {
+  let values: [0]i32 = [identity(if flag { return 5 } else { return 6 }); 0]
+  return len(values).(i32)
+}
+let no_fallback(flag: bool): i32 {
+  let values: [1]i32 = [identity(if flag { return 7 } else { return 8 })]
+  let _ = values
+}
+let ordering(flag: bool): i32 {
+  let values: [3]i32 = [mark(1), identity(if flag { return 9 } else { return 10 }), mark(2)]
+  return values[0]
+}
+let main() {
+  assert(direct(true) == 1 && direct(false) == 2)
+  assert(repeated(true) == 3 && repeated(false) == 4)
+  assert(empty(true) == 5 && empty(false) == 6)
+  assert(no_fallback(true) == 7 && no_fallback(false) == 8)
+  assert(ordering(true) == 9 && trace == 1)
+  assert($direct(false) == 2 && $repeated(true) == 3 && $empty(false) == 6 && $no_fallback(true) == 7)
+}

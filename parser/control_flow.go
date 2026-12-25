@@ -3,6 +3,7 @@ package parser
 import (
 	"github.com/marzeq/qk/attributes"
 	"github.com/marzeq/qk/tokeniser"
+	"github.com/marzeq/qk/types"
 )
 
 // BlockResult returns the expression yielded when the block reaches its end.
@@ -61,6 +62,22 @@ func NodeFallsThrough(node Node) bool {
 			(n.End == nil || NodeFallsThrough(n.End))
 	case *IndexExprNode:
 		return NodeFallsThrough(n.Subject) && NodeFallsThrough(n.Index)
+	case *SliceLiteralNode:
+		if n.RepeatValue != nil {
+			if !NodeFallsThrough(n.RepeatValue) {
+				return false
+			}
+			if _, isArray := types.Underlying(n.GetType()).(types.ArrayType); !isArray && n.RepeatAmount != nil {
+				return NodeFallsThrough(n.RepeatAmount)
+			}
+			return true
+		}
+		for _, element := range n.Elements {
+			if !NodeFallsThrough(element) {
+				return false
+			}
+		}
+		return true
 	case *BlockNode:
 		var deferred []Node
 		for _, child := range n.Body {
