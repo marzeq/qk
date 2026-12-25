@@ -1,0 +1,8 @@
+module main
+let main() {
+  let mut total: usz = 0
+  for _ in 0..3 {
+    total += _
+  }
+  let _ = total
+}

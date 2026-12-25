@@ -533,7 +533,9 @@ func (a *Analyser) visitRangeFor(n *parser.RangeForNode) {
 		Kind: symbols.SymbolKindVariable,
 		Type: types.PrimitiveUsz,
 	}
-	if a.defineSymbol(sym, n) {
+	// Range lowering needs an iterator slot even when its value is discarded.
+	// Keep that symbol out of name resolution for the discard binding.
+	if n.Name == "_" || a.defineSymbol(sym, n) {
 		n.Symbol = sym
 	}
 

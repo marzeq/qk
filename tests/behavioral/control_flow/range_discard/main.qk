@@ -1,0 +1,18 @@
+module main
+
+let count_ranges(): i32 {
+  let mut count: i32 = 0
+  let start: i8 = -2
+  let end: i8 = 2
+  for _ in start..end { count += 1 }
+  for _ in start..=end @reversed { count += 1 }
+  for _ in 0..3 {
+    for _ in 0..2 { count += 1 }
+  }
+  return count
+}
+
+let main() {
+  assert(count_ranges() == 15)
+  assert($count_ranges() == 15)
+}
