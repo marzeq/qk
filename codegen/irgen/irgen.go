@@ -1387,6 +1387,11 @@ func (g *Generator) generateFor(node *parser.ForNode) {
 
 	if postBlock != nil {
 		g.currentBlock = postBlock
+		postContinueTarget := bodyBlock.ID
+		if conditionBlock != nil {
+			postContinueTarget = conditionBlock.ID
+		}
+		popPostLoop := g.pushLoopTargets(endBlock.ID, postContinueTarget)
 		// The post statement executes once per iteration, so its defers belong
 		// to that execution rather than accumulating in the loop scope.
 		g.deferScopes = append(g.deferScopes, nil)
@@ -1395,6 +1400,7 @@ func (g *Generator) generateFor(node *parser.ForNode) {
 			g.emitCurrentScopeDefers()
 		}
 		g.deferScopes = g.deferScopes[:len(g.deferScopes)-1]
+		popPostLoop()
 		if !g.currentBlockHasTerminator() {
 			if conditionBlock != nil {
 				g.Emit(ir.Jump{Target: conditionBlock.ID})

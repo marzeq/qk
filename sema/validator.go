@@ -1395,7 +1395,9 @@ func (v *Validator) validateFor(n *parser.ForNode) {
 				v.errorf(condition, "for loop condition must be bool")
 			}
 		}
+		v.loopDepth++
 		v.validateStatement(n.ExprsOrStmts[2])
+		v.loopDepth--
 	default:
 		v.errorf(n, "for loop must have a condition or initializer, condition, and post expression")
 		return

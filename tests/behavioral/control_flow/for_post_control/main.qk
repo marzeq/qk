@@ -1,0 +1,58 @@
+module main
+
+let break_post(): i32 {
+  let mut count: i32 = 0
+  for let mut i: i32 = 0; i < 2; defer { break } {
+    i += 1
+    count += 1
+  }
+  return count
+}
+let continue_post(): i32 {
+  let mut count: i32 = 0
+  for let mut i: i32 = 0; i < 3; defer { continue } {
+    i += 1
+    count += 1
+  }
+  return count
+}
+let direct_post(): i32 {
+  let mut count: i32 = 0
+  for let mut i: i32 = 0; i < 2; break {
+    i += 1
+    count += 1
+  }
+  for let mut i: i32 = 0; i < 2; continue {
+    i += 1
+    count += 1
+  }
+  return count
+}
+let cleanup(): i32 {
+  let mut trace: i32 = 0
+  for defer { trace = trace * 10 + 3 }; true; defer {
+    defer { trace = trace * 10 + 2 }
+    trace = trace * 10 + 1
+    break
+  } {
+    defer { trace = trace * 10 + 4 }
+  }
+  return trace
+}
+let nested(): i32 {
+  let mut count: i32 = 0
+  for let mut i: i32 = 0; i < 2; i += 1 {
+    for let mut j: i32 = 0; j < 3; defer { break } {
+      j += 1
+      count += 1
+    }
+  }
+  return count
+}
+let main() {
+  assert(break_post() == 1 && $break_post() == 1)
+  assert(continue_post() == 3 && $continue_post() == 3)
+  assert(direct_post() == 3 && $direct_post() == 3)
+  assert(cleanup() == 4123 && $cleanup() == 4123)
+  assert(nested() == 2 && $nested() == 2)
+}
