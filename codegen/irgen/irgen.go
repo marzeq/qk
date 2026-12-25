@@ -3370,14 +3370,24 @@ func (g *Generator) generateArrayLiteral(node *parser.SliceLiteralNode, arrayTyp
 }
 
 func (g *Generator) generateRepeatedSliceLiteral(node *parser.SliceLiteralNode, targetType types.Type, sliceType types.SliceType, tmpSlot ir.SlotID) ir.Operand {
+	var value ir.Operand
+	_, noInit := node.RepeatValue.(*parser.NoInitializerNode)
+	if !noInit {
+		value = g.GenerateExpr(node.RepeatValue)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(targetType)
+		}
+	}
 	count := g.GenerateExpr(node.RepeatAmount)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(targetType)
+	}
 
 	bufferID := g.currentFunction.NewValueOfType(types.PointerType{Base: sliceType.Base})
 	g.Emit(ir.AllocaArray{Dest: bufferID, Element: sliceType.Base, Count: count})
 	buffer := ir.ValueOperand(bufferID, types.PointerType{Base: sliceType.Base})
 
-	if _, noInit := node.RepeatValue.(*parser.NoInitializerNode); !noInit {
-		value := g.GenerateExpr(node.RepeatValue)
+	if !noInit {
 		indexSlot := g.currentFunction.NewSlot(types.PrimitiveUsz, "repeat.index")
 		g.Emit(ir.Alloca{Slot: indexSlot})
 		g.Emit(ir.Store{Slot: indexSlot, Value: ir.IntConstOperand("0", types.PrimitiveUsz)})

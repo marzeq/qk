@@ -1,0 +1,20 @@
+module main
+let mut order: i32 = 0
+let item(): i32 { order = order * 10 + 1; return 7 }
+let count(): usz { order = order * 10 + 2; return 2 }
+let zero(): usz { order = order * 10 + 2; return 0 }
+let staged_item(trace: *mut i32): i32 { trace.* = trace.* * 10 + 1; return 7 }
+let staged_count(trace: *mut i32): usz { trace.* = trace.* * 10 + 2; return 2 }
+let staged(): bool {
+  let mut trace: i32 = 0
+  let values: []i32 = [staged_item(trace.&mut); staged_count(trace.&mut)]
+  return trace == 12 && len(values) == 2 && values[0] == 7 && values[1] == 7
+}
+let main() {
+  let values: []i32 = [item(); count()]
+  assert(order == 12 && len(values) == 2 && values[0] == 7 && values[1] == 7)
+  order = 0
+  let empty: []i32 = [item(); zero()]
+  assert(order == 12 && len(empty) == 0)
+  assert(staged())
+}
