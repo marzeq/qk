@@ -1,0 +1,5 @@
+module main
+let main() {
+  let p: *mut void = nil
+  let _ = p[0:0]
+}

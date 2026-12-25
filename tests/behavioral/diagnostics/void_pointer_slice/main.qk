@@ -1,0 +1,5 @@
+module main
+let main() {
+  let p: *void = nil
+  assert(len(p[0:1]) == 1)
+}

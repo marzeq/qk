@@ -2411,7 +2411,10 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 			if n.End == nil {
 				v.errorf(n, "pointer slice requires an end bound")
 			}
-			if !types.IsComplete(pointerType.Base) {
+			if types.Underlying(pointerType.Base).Equals(types.PrimitiveVoid) {
+				v.errorf(n, "cannot slice void pointer")
+				n.SetType(types.ErrorType{})
+			} else if !types.IsComplete(pointerType.Base) {
 				v.errorf(n, "cannot slice pointer to incomplete type %v", pointerType.Base)
 			} else if _, function := types.Underlying(pointerType.Base).(types.FunctionType); function {
 				v.errorf(n, "cannot slice function pointer")
