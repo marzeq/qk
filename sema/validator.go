@@ -2365,6 +2365,9 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 		case types.PointerType:
 			if !types.IsComplete(subjectType.Base) {
 				v.errorf(n, "cannot index pointer to incomplete type %v", subjectType.Base)
+			} else if size, _, err := qktarget.LayoutOf(subjectType.Base, v.analyser.targetTriple); err == nil && size == 0 {
+				v.errorf(n, "cannot index pointer to zero-sized type %v", subjectType.Base)
+				n.SetType(types.ErrorType{})
 			}
 		default:
 			v.errorf(n, "cannot index into non-array-or-slice type")

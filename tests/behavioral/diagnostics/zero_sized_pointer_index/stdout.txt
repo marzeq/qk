@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:8:11
+   6 |   let p = value.&
+   7 |   let index: usz = 1
+   8 |   let _ = p[index].&
+     |           ^^^^^^^^
+   9 | }
+  10 | 
+
+cannot index pointer to zero-sized type ..Nested

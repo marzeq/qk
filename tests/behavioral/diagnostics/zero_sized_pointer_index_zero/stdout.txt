@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:6:11
+   4 |   let value: Empty = .{}
+   5 |   let p = value.&
+   6 |   let _ = p[0].&
+     |           ^^^^
+   7 | }
+   8 | 
+
+cannot index pointer to zero-sized type ..Empty

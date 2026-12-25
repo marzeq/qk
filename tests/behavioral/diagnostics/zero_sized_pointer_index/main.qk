@@ -1,0 +1,9 @@
+module main
+let Empty = struct {}
+let Nested = struct { value: Empty }
+let main() {
+  let value: Nested = .{value = .{}}
+  let p = value.&
+  let index: usz = 1
+  let _ = p[index].&
+}

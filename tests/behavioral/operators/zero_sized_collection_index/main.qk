@@ -1,0 +1,16 @@
+module main
+let Empty = struct {}
+let check(): bool {
+  let values: [2]Empty = [.{}, .{}]
+  let view: []Empty = values[:]
+  let _ = values[1]
+  let _ = view[1]
+  return true
+}
+let main() {
+  assert(check())
+  assert($check())
+  let number: i32 = 12
+  let ptr = number.&
+  assert(ptr[0] == 12)
+}

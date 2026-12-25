@@ -1,0 +1,6 @@
+module main
+let main() {
+  let value: [0]i32 = []
+  let p = value.&
+  let _ = p[1].&
+}
