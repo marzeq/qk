@@ -1456,6 +1456,14 @@ func (g *Generator) generateRangeFor(node *parser.RangeForNode) {
 		g.Emit(ir.Sub{Dest: previous, Left: current, Right: ir.IntConstOperand("1", node.Symbol.Type)})
 		g.Emit(ir.Store{Slot: iteratorSlot, Value: ir.ValueOperand(previous, node.Symbol.Type)})
 	} else {
+		if node.Inclusive {
+			atEnd := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+			end := g.loadSlot(boundSlot, node.Symbol.Type)
+			g.Emit(ir.CmpEq{Dest: atEnd, Left: current, Right: end})
+			incrementBlock := g.currentFunction.NewBlock("for.range.increment")
+			g.Emit(ir.Branch{Cond: ir.ValueOperand(atEnd, types.PrimitiveBool), Then: endBlock.ID, Else: incrementBlock.ID})
+			g.currentBlock = incrementBlock
+		}
 		next := g.currentFunction.NewValueOfType(node.Symbol.Type)
 		g.Emit(ir.Add{Dest: next, Left: current, Right: ir.IntConstOperand("1", node.Symbol.Type)})
 		g.Emit(ir.Store{Slot: iteratorSlot, Value: ir.ValueOperand(next, node.Symbol.Type)})

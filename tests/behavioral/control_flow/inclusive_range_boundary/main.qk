@@ -1,0 +1,49 @@
+module main
+
+let mut defers: i32 = 0
+let mark_defer() { defers += 1 }
+
+let check(): bool {
+  let maximum: usz = ~0.(usz)
+  let mut count: i32 = 0
+  let mut sum: usz = 0
+  defers = 0
+  for value in maximum - 1..=maximum {
+    defer mark_defer()
+    count += 1
+    if count > 2 { return false }
+    if count == 1 && value != maximum - 1 { return false }
+    if count == 2 && value != maximum { return false }
+    continue
+  }
+  if count != 2 || defers != 2 { return false }
+
+  count = 0
+  for value in maximum..=maximum {
+    count += 1
+    if count > 1 || value != maximum { return false }
+  }
+  if count != 1 { return false }
+
+  count = 0
+  for value in maximum - 1..maximum {
+    count += 1
+    if count > 1 || value != maximum - 1 { return false }
+  }
+  if count != 1 { return false }
+
+  count = 0
+  for value in maximum..=maximum - 1 { count += 1; sum += value }
+  if count != 0 { return false }
+  for value in 0..=2 @reversed { count += 1; sum += value }
+  if count != 3 || sum != 3 { return false }
+
+  count = 0
+  for value in 0..=0 @reversed { count += 1; if count > 1 || value != 0 { return false } }
+  return count == 1
+}
+
+let main() {
+  assert(check())
+  assert($check())
+}
