@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:6:11
+   4 |   let p: *(i32): i32 = f
+   5 |   let index: usz = 1
+   6 |   let _ = p[index].&
+     |           ^^^^^^^^
+   7 | }
+   8 | 
+
+cannot index function pointer

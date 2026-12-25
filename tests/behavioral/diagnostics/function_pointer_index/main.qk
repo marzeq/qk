@@ -1,0 +1,7 @@
+module main
+let f(value: i32): i32 = value
+let main() {
+  let p: *(i32): i32 = f
+  let index: usz = 1
+  let _ = p[index].&
+}

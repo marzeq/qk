@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:11
+   3 | let main() {
+   4 |   let p: *(i32): i32 = f
+   5 |   let _ = p[0].&
+     |           ^^^^
+   6 | }
+   7 | 
+
+cannot index function pointer
