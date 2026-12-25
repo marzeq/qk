@@ -50,8 +50,18 @@ func NodeFallsThrough(node Node) bool {
 	case *ForEachNode:
 		return NodeFallsThrough(n.Iterable)
 	case *BlockNode:
+		var deferred []Node
 		for _, child := range n.Body {
+			if action, ok := child.(*DeferNode); ok {
+				deferred = append(deferred, action.Action)
+				continue
+			}
 			if !NodeFallsThrough(child) {
+				return false
+			}
+		}
+		for i := len(deferred) - 1; i >= 0; i-- {
+			if !NodeFallsThrough(deferred[i]) {
 				return false
 			}
 		}

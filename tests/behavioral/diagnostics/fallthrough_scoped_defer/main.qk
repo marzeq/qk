@@ -1,0 +1,5 @@
+module main
+let incomplete(flag: bool): i32 {
+  if flag { defer { return 1 } }
+}
+let main() {}

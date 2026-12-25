@@ -981,6 +981,10 @@ func (g *Generator) registerDefer(node *parser.DeferNode) {
 }
 
 func (g *Generator) emitDeferredAction(action parser.Node) {
+	if block, ok := action.(*parser.BlockNode); ok && !block.Expression {
+		g.GenerateNode(block)
+		return
+	}
 	if expr, ok := action.(parser.ExpressionNode); ok {
 		g.GenerateExpr(expr)
 		return
@@ -1966,6 +1970,10 @@ func (g *Generator) generateBlockExpr(node *parser.BlockNode) ir.Operand {
 		return ir.ZeroConstOperand(node.GetType())
 	}
 	if !hasResult {
+		g.emitCurrentScopeDefers()
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 		panic("falling-through block expression has no result")
 	}
 	result := g.GenerateExpr(resultExpr)

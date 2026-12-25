@@ -1,0 +1,30 @@
+module main
+
+let mut order: i32 = 0
+let mark(value: i32) { order = order * 10 + value }
+
+let direct(): i32 {
+  defer { return 2 }
+}
+let ordered(): i32 {
+  defer { mark(1); return 3 }
+  defer { mark(2); return 2 }
+}
+let nested(flag: bool): i32 {
+  if flag { defer { return 4 } } else { return 5 }
+}
+let conditional(flag: bool): i32 {
+  defer { if flag { return 7 } }
+  return 6
+}
+let expression(flag: bool): i32 {
+  let value: i32 = if flag { defer { return 8 } } else { 9 }
+  return value
+}
+let main() {
+  assert(direct() == 2 && $direct() == 2)
+  assert(ordered() == 3 && order == 21)
+  assert(nested(true) == 4 && nested(false) == 5)
+  assert(conditional(true) == 7 && conditional(false) == 6)
+  assert(expression(true) == 8 && expression(false) == 9)
+}
