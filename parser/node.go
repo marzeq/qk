@@ -507,8 +507,10 @@ type SliceLiteralNode struct {
 	Elements     []ExpressionNode
 	RepeatValue  ExpressionNode
 	RepeatAmount ExpressionNode
-	Loc          shared.Location
-	Type         types.Type
+	// GlobalRepeatLength reserves persistent backing for module initializers.
+	GlobalRepeatLength *int
+	Loc                shared.Location
+	Type               types.Type
 }
 
 // StaticValue is a pointer-free value copied out of compile-time execution.

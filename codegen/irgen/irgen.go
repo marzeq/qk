@@ -3305,11 +3305,16 @@ func (g *Generator) generateViewLiteral(node *parser.SliceLiteralNode, sliceType
 			}
 		}
 
-		bufferSlot := g.currentFunction.NewSlot(bufferType, "")
-		g.Emit(ir.Alloca{Slot: bufferSlot})
-
 		bufferPtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: bufferType})
-		g.Emit(ir.AddressOf{Dest: bufferPtrID, Slot: bufferSlot})
+		if g.initializingGlobal {
+			name := fmt.Sprintf("__qk_slice_backing_%d", len(g.Module.Globals))
+			g.Module.AddGlobal(ir.Global{Name: name, Type: bufferType, Mutable: true, Linkage: ir.LinkageInternal, Value: ir.ZeroConstOperand(bufferType)})
+			g.Emit(ir.AddressOfGlobal{Dest: bufferPtrID, Name: name, Type: bufferType})
+		} else {
+			bufferSlot := g.currentFunction.NewSlot(bufferType, "")
+			g.Emit(ir.Alloca{Slot: bufferSlot})
+			g.Emit(ir.AddressOf{Dest: bufferPtrID, Slot: bufferSlot})
+		}
 		bufferPtr := ir.ValueOperand(bufferPtrID, types.PointerType{Base: bufferType})
 
 		for i, element := range node.Elements {
@@ -3391,7 +3396,19 @@ func (g *Generator) generateRepeatedSliceLiteral(node *parser.SliceLiteralNode, 
 	}
 
 	bufferID := g.currentFunction.NewValueOfType(types.PointerType{Base: sliceType.Base})
-	g.Emit(ir.AllocaArray{Dest: bufferID, Element: sliceType.Base, Count: count})
+	if g.initializingGlobal {
+		if node.GlobalRepeatLength == nil {
+			panic("global slice repetition requires a static backing size")
+		}
+		arrayType := types.ArrayType{Base: sliceType.Base, Length: *node.GlobalRepeatLength}
+		name := fmt.Sprintf("__qk_slice_backing_%d", len(g.Module.Globals))
+		g.Module.AddGlobal(ir.Global{Name: name, Type: arrayType, Mutable: true, Linkage: ir.LinkageInternal, Value: ir.ZeroConstOperand(arrayType)})
+		arrayID := g.currentFunction.NewValueOfType(types.PointerType{Base: arrayType})
+		g.Emit(ir.AddressOfGlobal{Dest: arrayID, Name: name, Type: arrayType})
+		g.Emit(ir.ElementAddress{Dest: bufferID, Base: ir.ValueOperand(arrayID, types.PointerType{Base: arrayType}), Index: ir.IntConstOperand("0", types.PrimitiveUsz), Element: sliceType.Base, ArrayObject: true})
+	} else {
+		g.Emit(ir.AllocaArray{Dest: bufferID, Element: sliceType.Base, Count: count})
+	}
 	buffer := ir.ValueOperand(bufferID, types.PointerType{Base: sliceType.Base})
 
 	if !noInit {

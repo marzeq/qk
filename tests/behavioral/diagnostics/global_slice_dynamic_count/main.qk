@@ -1,0 +1,4 @@
+module main
+let count(): usz = 2
+let values: []i32 = [7; count()]
+let main() { let _ = values }

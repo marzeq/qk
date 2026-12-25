@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:3:25
+   1 | module main
+   2 | let count(): usz = 2
+   3 | let values: []i32 = [7; count()]
+     |                         ^^^^^^^
+   4 | let main() { let _ = values }
+   5 | 
+
+global slice repetition count must be an integer literal or compile-time binding

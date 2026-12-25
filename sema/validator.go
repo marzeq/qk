@@ -3896,6 +3896,23 @@ func (v *Validator) validateSliceLiteralWithExpected(n *parser.SliceLiteralNode,
 		if amount, ok := staticIntegerValue(n.RepeatAmount); ok && amount.IsInt64() {
 			size = int(amount.Int64())
 		}
+		if expectedLength < 0 && v.initializingGlobal != nil {
+			// Global backing must have a fixed size without relying on a hosted
+			// allocator. Restrict this to values whose type conversions cannot
+			// change the result of staticIntegerValue.
+			bound := n.RepeatAmount
+			if cast, ok := bound.(*parser.CastNode); ok && cast.ToType == nil {
+				bound = cast.Operand
+			}
+			_, literal := bound.(*parser.IntegerLiteralNode)
+			identifier, ident := bound.(*parser.IdentifierNode)
+			constant := ident && identifier.Symbol != nil && identifier.Symbol.InlineComptime
+			if (!literal && !constant) || size < 0 {
+				v.errorf(n.RepeatAmount, "global slice repetition count must be an integer literal or compile-time binding")
+			} else {
+				n.GlobalRepeatLength = &size
+			}
+		}
 		if expectedLength >= 0 {
 			if size < 0 {
 				v.errorf(n, "array repetition count must be a compile-time integer")
