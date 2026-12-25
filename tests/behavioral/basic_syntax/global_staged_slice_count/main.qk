@@ -1,0 +1,17 @@
+module main
+let Holder = struct { values: []i32 }
+let base: usz = 2
+let count(): usz = base
+let values: []i32 = [7; $count()]
+let first: i32 = values[0]
+let holder: Holder = .{values = [4; $count()]}
+let empty_count(): usz = 0
+let empty: []i32 = [5; $empty_count()]
+let mut writable: []mut i32 = [3; $count()]
+let main() {
+  assert(len(values) == 2 && values[0] == 7 && values[1] == 7 && first == 7)
+  assert(len(holder.values) == 2 && holder.values[1] == 4)
+  assert(len(empty) == 0)
+  writable[1] = 9
+  assert(writable[0] == 3 && writable[1] == 9)
+}

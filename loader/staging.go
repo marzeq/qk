@@ -1526,6 +1526,34 @@ func (s *stageSelector) targetValue(name string) (stageValue, bool) {
 
 func (s *stageSelector) evaluateUnresolved(root *parser.RootNode) error {
 	staged := &parser.RootNode{Loc: root.Loc}
+	// An initializer containing an unresolved staged repetition count cannot
+	// be lowered until that count has been evaluated. Exclude it and globals
+	// depending on it from this provisional module; the real tree is retained
+	// and compiled normally after staging resolves the count.
+	deferredGlobals := make(map[string]bool)
+	for _, raw := range root.Body {
+		if declaration, ok := raw.(*parser.DeclarationNode); ok && s.hasPendingRepeatedSlice(declaration.Value) {
+			deferredGlobals[declaration.Name] = true
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, raw := range root.Body {
+			declaration, ok := raw.(*parser.DeclarationNode)
+			if !ok || deferredGlobals[declaration.Name] {
+				continue
+			}
+			references := make(map[string]bool)
+			collectStageFunctionReferences(declaration.Value, references)
+			for name := range references {
+				if deferredGlobals[name] {
+					deferredGlobals[declaration.Name] = true
+					changed = true
+					break
+				}
+			}
+		}
+	}
 	stagedOwners := make(map[string]bool)
 	for _, node := range root.Body {
 		if alias, ok := node.(*parser.TypeAliasNode); ok && alias.Name != s.stagingAliasName && !s.spreadAliases[alias.Name] {
@@ -1563,6 +1591,9 @@ func (s *stageSelector) evaluateUnresolved(root *parser.RootNode) error {
 				staged.Body = append(staged.Body, node)
 			}
 		case *parser.DeclarationNode:
+			if deferredGlobals[node.Name] {
+				continue
+			}
 			if strings.HasPrefix(node.Name, "__qk_stage_") {
 				continue
 			}
@@ -1721,6 +1752,54 @@ func (s *stageSelector) evaluateUnresolved(root *parser.RootNode) error {
 		}
 	}
 	return nil
+}
+
+// hasPendingRepeatedSlice walks syntax only; semantic objects and source
+// locations are not part of the provisional expression tree.
+func (s *stageSelector) hasPendingRepeatedSlice(node parser.Node) bool {
+	var walk func(reflect.Value) bool
+	walk = func(value reflect.Value) bool {
+		if !value.IsValid() {
+			return false
+		}
+		if value.Kind() == reflect.Interface {
+			return !value.IsNil() && walk(value.Elem())
+		}
+		if value.Kind() == reflect.Pointer {
+			if value.IsNil() {
+				return false
+			}
+			if literal, ok := value.Interface().(*parser.SliceLiteralNode); ok && literal.RepeatAmount != nil {
+				if _, pending := s.unresolved[literal.RepeatAmount]; pending {
+					return true
+				}
+			}
+			if value.Elem().Type().PkgPath() != "github.com/marzeq/qk/parser" {
+				return false
+			}
+			return walk(value.Elem())
+		}
+		switch value.Kind() {
+		case reflect.Struct:
+			if value.Type().PkgPath() != "github.com/marzeq/qk/parser" &&
+				!(value.Type().PkgPath() == "github.com/marzeq/qk/shared" && strings.HasPrefix(value.Type().Name(), "Pair[")) {
+				return false
+			}
+			for i := 0; i < value.NumField(); i++ {
+				if value.Field(i).CanInterface() && walk(value.Field(i)) {
+					return true
+				}
+			}
+		case reflect.Slice:
+			for i := 0; i < value.Len(); i++ {
+				if walk(value.Index(i)) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return walk(reflect.ValueOf(node))
 }
 
 // The provisional frontend evaluates the operand normally. The source tree
