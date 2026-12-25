@@ -1,0 +1,39 @@
+module main
+let identity(value: usz): usz = value
+let select_slice(value: []i32, ignored: usz): []i32 { let _ = ignored; return value }
+let select_pointer(value: *i32, ignored: usz): *i32 { let _ = ignored; return value }
+let mut calls: i32 = 0
+let bound(): usz { calls += 1; return 2 }
+let start(flag: bool): i32 {
+  let values: [2]i32 = [1, 2]
+  let view = values[identity(if flag { return 1 } else { return 2 }):bound()]
+  return len(view).(i32)
+}
+let end(flag: bool): i32 {
+  let values: [2]i32 = [1, 2]
+  let view = values[0:identity(if flag { return 3 } else { return 4 })]
+  return len(view).(i32)
+}
+let no_fallback(flag: bool): i32 {
+  let values: [2]i32 = [1, 2]
+  let _ = values[identity(if flag { return 5 } else { return 6 }):]
+}
+let slice_subject(flag: bool): i32 {
+  let values: [2]i32 = [1, 2]
+  let view: []i32 = values[:]
+  let _ = select_slice(view, if flag { return 7 } else { return 8 })[0:1]
+  return 9
+}
+let pointer_subject(flag: bool): i32 {
+  let value: i32 = 1
+  let _ = select_pointer(value.&, if flag { return 10 } else { return 11 })[0:1]
+}
+let main() {
+  assert(start(true) == 1 && start(false) == 2 && calls == 0)
+  assert(end(true) == 3 && end(false) == 4)
+  assert(no_fallback(true) == 5 && no_fallback(false) == 6)
+  assert($start(false) == 2 && $end(true) == 3 && $no_fallback(false) == 6)
+  assert(slice_subject(true) == 7 && slice_subject(false) == 8)
+  assert(pointer_subject(true) == 10 && pointer_subject(false) == 11)
+  assert($slice_subject(false) == 8 && $pointer_subject(true) == 10)
+}

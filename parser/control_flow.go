@@ -55,6 +55,10 @@ func NodeFallsThrough(node Node) bool {
 		return NodeFallsThrough(n.Start) && NodeFallsThrough(n.End)
 	case *ForEachNode:
 		return NodeFallsThrough(n.Iterable)
+	case *SliceExprNode:
+		return NodeFallsThrough(n.Subject) &&
+			(n.Start == nil || NodeFallsThrough(n.Start)) &&
+			(n.End == nil || NodeFallsThrough(n.End))
 	case *BlockNode:
 		var deferred []Node
 		for _, child := range n.Body {

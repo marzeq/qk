@@ -2103,6 +2103,9 @@ func (g *Generator) generateSliceExpr(node *parser.SliceExprNode) ir.Operand {
 	switch subjectType := subjectType.(type) {
 	case types.SliceType:
 		subject := g.GenerateExpr(node.Subject)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 		dataID := g.currentFunction.NewValueOfType(types.PointerType{Base: subjectType.Base})
 		g.Emit(ir.ExtractValue{Dest: dataID, Aggregate: subject, Index: 0})
 		lengthID := g.currentFunction.NewValueOfType(types.PrimitiveUsz)
@@ -2112,6 +2115,9 @@ func (g *Generator) generateSliceExpr(node *parser.SliceExprNode) ir.Operand {
 		checkEndAgainstLength = true
 	case types.ArrayType:
 		arrayPtr := g.generateAddressOfExpr(node.Subject)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 		dataID := g.currentFunction.NewValueOfType(types.PointerType{Base: subjectType.Base})
 		g.Emit(ir.ElementAddress{
 			Dest: dataID, Base: arrayPtr, Index: ir.IntConstOperand("0", types.PrimitiveUsz), Element: subjectType.Base, ArrayObject: true,
@@ -2121,6 +2127,9 @@ func (g *Generator) generateSliceExpr(node *parser.SliceExprNode) ir.Operand {
 		checkEndAgainstLength = true
 	case types.PointerType:
 		data = g.GenerateExpr(node.Subject)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 	default:
 		panic(fmt.Sprintf("cannot generate slice expression for %T", subjectType))
 	}
@@ -2128,12 +2137,18 @@ func (g *Generator) generateSliceExpr(node *parser.SliceExprNode) ir.Operand {
 	start := ir.IntConstOperand("0", types.PrimitiveUsz)
 	if node.Start != nil {
 		start = g.GenerateExpr(node.Start)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 	}
 	var end ir.Operand
 	if node.End == nil {
 		end = length
 	} else {
 		end = g.GenerateExpr(node.End)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(node.GetType())
+		}
 	}
 
 	// Compare in u64 before converting to the target pointer width. Signed
@@ -3607,6 +3622,9 @@ func (g *Generator) generateAddressOfExpr(expr parser.ExpressionNode) ir.Operand
 	}
 
 	value := g.GenerateExpr(expr)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(types.PointerType{Base: expr.GetType()})
+	}
 	tmpSlot := g.currentFunction.NewSlot(expr.GetType(), "")
 	g.Emit(ir.Alloca{Slot: tmpSlot})
 	g.Emit(ir.Store{Slot: tmpSlot, Value: value})
