@@ -1,0 +1,52 @@
+module main
+let mut calls: i32 = 0
+let positive(value: i32): bool { calls += 1; return value > 0 }
+let identity(value: i32): i32 { calls += 1; return value }
+let values(value: i32): []i32 { calls += 1; return [value] }
+let mark() { calls += 10 }
+let Counter = struct {
+  current: i32,
+  let iterator(self): Counter = self
+  let next(*mut self): (i32, bool) { return self.current, false }
+}
+let make_counter(value: i32): Counter { calls += 1; return Counter.{current = value} }
+
+let condition(flag: bool): i32 {
+  defer mark()
+  for positive(if flag { return 1 } else { return 2 }) {}
+}
+let classic(flag: bool): i32 {
+  for let mut n: i32 = 0; positive(if flag { return 3 } else { return 4 }); n += 1 {}
+}
+let initializer(flag: bool): i32 {
+  for let mut n: i32 = identity(if flag { return 5 } else { return 6 }); n < 1; n += 1 {}
+}
+let start(flag: bool): i32 {
+  for n in identity(if flag { return 7 } else { return 8 })..2 { let _ = n }
+}
+let end(flag: bool): i32 {
+  for n in 0..identity(if flag { return 9 } else { return 10 }) { let _ = n }
+}
+let each(flag: bool): i32 {
+  for n in values(if flag { return 11 } else { return 12 }) { let _ = n }
+}
+let custom(flag: bool): i32 {
+  for n in make_counter(if flag { return 15 } else { return 16 }) { let _ = n }
+}
+let partial(flag: bool): i32 {
+  for positive(if flag { return 13 } else { 1 }) { break }
+  return 14
+}
+let main() {
+  calls = 0
+  assert(condition(true) == 1 && condition(false) == 2 && calls == 20)
+  assert(classic(true) == 3 && classic(false) == 4)
+  assert(initializer(true) == 5 && initializer(false) == 6)
+  assert(start(true) == 7 && start(false) == 8)
+  assert(end(true) == 9 && end(false) == 10)
+  assert(each(true) == 11 && each(false) == 12)
+  assert(custom(true) == 15 && custom(false) == 16)
+  assert(calls == 20)
+  assert(partial(true) == 13 && partial(false) == 14 && calls == 21)
+  assert($condition(true) == 1 && $classic(false) == 4 && $start(true) == 7 && $end(false) == 10 && $each(true) == 11 && $custom(false) == 16)
+}

@@ -1296,6 +1296,9 @@ func (g *Generator) generateFor(node *parser.ForNode) {
 		}
 	case 3:
 		g.GenerateNode(node.ExprsOrStmts[0])
+		if g.currentBlockHasTerminator() {
+			return
+		}
 		var ok bool
 		condition, ok = node.ExprsOrStmts[1].(parser.ExpressionNode)
 		if !ok {
@@ -1331,6 +1334,17 @@ func (g *Generator) generateFor(node *parser.ForNode) {
 		g.currentBlock = conditionBlock
 
 		conditionOperand := g.GenerateExpr(condition)
+		if g.currentBlockHasTerminator() {
+			terminated := g.currentBlock
+			for _, block := range []*ir.Block{bodyBlock, postBlock, endBlock} {
+				if block != nil {
+					g.currentBlock = block
+					g.Emit(ir.Unreachable{})
+				}
+			}
+			g.currentBlock = terminated
+			return
+		}
 		conditionValue := g.currentFunction.NewValueOfType(types.PrimitiveBool)
 
 		g.Emit(ir.CmpNe{
@@ -1395,12 +1409,19 @@ func (g *Generator) generateRangeFor(node *parser.RangeForNode) {
 	boundSlot := g.currentFunction.NewSlot(node.Symbol.Type, "for.range.bound")
 	g.Emit(ir.Alloca{Slot: boundSlot})
 	start := g.GenerateExpr(node.Start)
+	if g.currentBlockHasTerminator() {
+		return
+	}
+	end := g.GenerateExpr(node.End)
+	if g.currentBlockHasTerminator() {
+		return
+	}
 	if node.Reversed {
 		g.Emit(ir.Store{Slot: boundSlot, Value: start})
-		g.Emit(ir.Store{Slot: iteratorSlot, Value: g.GenerateExpr(node.End)})
+		g.Emit(ir.Store{Slot: iteratorSlot, Value: end})
 	} else {
 		g.Emit(ir.Store{Slot: iteratorSlot, Value: start})
-		g.Emit(ir.Store{Slot: boundSlot, Value: g.GenerateExpr(node.End)})
+		g.Emit(ir.Store{Slot: boundSlot, Value: end})
 	}
 
 	conditionBlock := g.currentFunction.NewBlock("for.range.condition")
@@ -1487,7 +1508,11 @@ func (g *Generator) generateForEach(node *parser.ForEachNode) {
 
 	iterableSlot := g.currentFunction.NewSlot(node.Iterable.GetType(), "for.each.iterable")
 	g.Emit(ir.Alloca{Slot: iterableSlot})
-	g.Emit(ir.Store{Slot: iterableSlot, Value: g.GenerateExpr(node.Iterable)})
+	iterable := g.GenerateExpr(node.Iterable)
+	if g.currentBlockHasTerminator() {
+		return
+	}
+	g.Emit(ir.Store{Slot: iterableSlot, Value: iterable})
 	indexSlot := g.currentFunction.NewSlot(types.PrimitiveUsz, "for.each.index")
 	g.Emit(ir.Alloca{Slot: indexSlot})
 	if node.Reversed {
@@ -1605,7 +1630,11 @@ func (g *Generator) generateIteratorForEach(node *parser.ForEachNode) {
 	iteratorSlot := g.currentFunction.NewSlot(iteratorType, "for.each.iterator")
 	g.currentEnv.Variables[node.IteratorSymbol] = iteratorSlot
 	g.Emit(ir.Alloca{Slot: iteratorSlot})
-	g.Emit(ir.Store{Slot: iteratorSlot, Value: g.GenerateExpr(node.IteratorCall)})
+	iterator := g.GenerateExpr(node.IteratorCall)
+	if g.currentBlockHasTerminator() {
+		return
+	}
+	g.Emit(ir.Store{Slot: iteratorSlot, Value: iterator})
 
 	result := types.Underlying(node.NextCall.GetType()).(types.MultipleReturnType)
 	itemType := result.Types[0]

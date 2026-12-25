@@ -37,6 +37,18 @@ func NodeFallsThrough(node Node) bool {
 		return n.Value == nil || NodeFallsThrough(n.Value)
 	case *AssignmentNode:
 		return n.Value == nil || NodeFallsThrough(n.Value)
+	case *ForNode:
+		switch len(n.ExprsOrStmts) {
+		case 1:
+			return NodeFallsThrough(n.ExprsOrStmts[0])
+		case 3:
+			return NodeFallsThrough(n.ExprsOrStmts[0]) && NodeFallsThrough(n.ExprsOrStmts[1])
+		}
+		return true
+	case *RangeForNode:
+		return NodeFallsThrough(n.Start) && NodeFallsThrough(n.End)
+	case *ForEachNode:
+		return NodeFallsThrough(n.Iterable)
 	case *BlockNode:
 		for _, child := range n.Body {
 			if !NodeFallsThrough(child) {
