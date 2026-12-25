@@ -1,0 +1,8 @@
+Error: <CASE>/main.qk:3:28
+   1 | module main
+   2 | let make(): [2]i32 = [1, 2]
+   3 | let main() { for item.& in make() { let _ = item.* } }
+     |                            ^^^^^^
+   4 | 
+
+element pointer iteration requires an addressable array

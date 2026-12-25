@@ -1497,20 +1497,29 @@ func (v *Validator) validateForEach(n *parser.ForEachNode) {
 			return
 		}
 		if n.ElementKind != parser.ForEachElementValue {
-			v.errorf(n, "element pointer iteration requires a slice or string")
+			v.errorf(n, "element pointer iteration requires an array, slice, or string")
 			return
 		}
 		element = result.Types[0]
 	}
 	if n.ElementKind != parser.ForEachElementValue {
-		slice, ok := iterableType.(types.SliceType)
-		if !ok {
-			v.errorf(n, "element pointer iteration requires a slice or string")
-			return
-		}
-		if n.ElementKind == parser.ForEachElementMutablePointer && !slice.Mutable {
-			v.errorf(n, "mutable element pointer iteration requires a mutable slice")
-			return
+		switch iterable := iterableType.(type) {
+		case types.SliceType:
+			if n.ElementKind == parser.ForEachElementMutablePointer && !iterable.Mutable {
+				v.errorf(n, "mutable element pointer iteration requires a mutable slice")
+				return
+			}
+		case types.ArrayType:
+			if !isAddressableArrayPlace(n.Iterable) {
+				v.errorf(n.Iterable, "element pointer iteration requires an addressable array")
+				return
+			}
+			if n.ElementKind == parser.ForEachElementMutablePointer {
+				reference := &parser.UnaryOpNode{Op: parser.UnaryOpMutableReference, Operand: n.Iterable, Loc: n.Iterable.GetLoc()}
+				if !v.validateReferenceTarget(reference, n.Iterable, true) {
+					return
+				}
+			}
 		}
 	}
 	if types.HasUntyped(element) {
@@ -1551,6 +1560,39 @@ func (v *Validator) validateForEach(n *parser.ForEachNode) {
 	if n.IndexName != "" {
 		v.warnIfUnused(n.IndexSymbol, n.IndexNameLoc, shared.WarningUnusedVariable, "variable")
 	}
+}
+
+// Array pointer iteration must refer to the original storage, not a
+// temporary copy of an array value.
+func isAddressableArrayPlace(expr parser.ExpressionNode) bool {
+	switch n := expr.(type) {
+	case *parser.IdentifierNode:
+		return n.Symbol != nil && n.Symbol.Kind == symbols.SymbolKindVariable && !n.Symbol.InlineComptime
+	case *parser.UnaryOpNode:
+		if n.Op == parser.UnaryOpDereference {
+			_, ok := types.Underlying(n.Operand.GetType()).(types.PointerType)
+			return ok
+		}
+	case *parser.FieldAccessNode:
+		if n.TaggedUnionType != nil {
+			return false
+		}
+		if n.ResolvedIdentifier != nil {
+			return isAddressableArrayPlace(n.ResolvedIdentifier)
+		}
+		if _, pointer := types.Underlying(n.Subject.GetType()).(types.PointerType); pointer {
+			return true
+		}
+		return isAddressableArrayPlace(n.Subject)
+	case *parser.IndexExprNode:
+		switch types.Underlying(n.Subject.GetType()).(type) {
+		case types.SliceType, types.PointerType:
+			return true
+		case types.ArrayType:
+			return isAddressableArrayPlace(n.Subject)
+		}
+	}
+	return false
 }
 
 func (v *Validator) validateLoopBody(body *parser.BlockNode) {

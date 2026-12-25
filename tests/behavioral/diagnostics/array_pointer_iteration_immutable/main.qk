@@ -1,0 +1,5 @@
+module main
+let main() {
+  let values: [2]i32 = [1, 2]
+  for item.&mut in values { item.* += 1 }
+}

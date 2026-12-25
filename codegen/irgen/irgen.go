@@ -1506,13 +1506,23 @@ func (g *Generator) generateForEach(node *parser.ForEachNode) {
 	g.currentEnv = NewEnv(prevEnv)
 	defer func() { g.currentEnv = prevEnv }()
 
-	iterableSlot := g.currentFunction.NewSlot(node.Iterable.GetType(), "for.each.iterable")
-	g.Emit(ir.Alloca{Slot: iterableSlot})
-	iterable := g.GenerateExpr(node.Iterable)
-	if g.currentBlockHasTerminator() {
-		return
+	var iterableSlot ir.SlotID
+	var arrayBase *ir.Operand
+	if _, array := iterableType.(types.ArrayType); array && node.ElementKind != parser.ForEachElementValue {
+		address := g.generateAddressOfExpr(node.Iterable)
+		if g.currentBlockHasTerminator() {
+			return
+		}
+		arrayBase = &address
+	} else {
+		iterableSlot = g.currentFunction.NewSlot(node.Iterable.GetType(), "for.each.iterable")
+		g.Emit(ir.Alloca{Slot: iterableSlot})
+		iterable := g.GenerateExpr(node.Iterable)
+		if g.currentBlockHasTerminator() {
+			return
+		}
+		g.Emit(ir.Store{Slot: iterableSlot, Value: iterable})
 	}
-	g.Emit(ir.Store{Slot: iterableSlot, Value: iterable})
 	indexSlot := g.currentFunction.NewSlot(types.PrimitiveUsz, "for.each.index")
 	g.Emit(ir.Alloca{Slot: indexSlot})
 	if node.Reversed {
@@ -1583,7 +1593,7 @@ func (g *Generator) generateForEach(node *parser.ForEachNode) {
 		elementIndex = ir.ValueOperand(previousIndex, types.PrimitiveUsz)
 	}
 	if len(node.Destructure) != 0 {
-		elementPointer := g.forEachElementPointer(iterableSlot, iterableType, elementIndex, false)
+		elementPointer := g.forEachElementPointer(iterableSlot, iterableType, elementIndex, false, arrayBase)
 		g.storeForEachDestructure(elementPointer, node.Destructure, destructureSlots)
 	} else if node.Symbol != nil {
 		if node.ElementKind == parser.ForEachElementValue {
@@ -1594,6 +1604,7 @@ func (g *Generator) generateForEach(node *parser.ForEachNode) {
 				iterableType,
 				elementIndex,
 				node.ElementKind == parser.ForEachElementMutablePointer,
+				arrayBase,
 			)
 			g.Emit(ir.Store{Slot: elementSlot, Value: elementPointer})
 		}
@@ -1749,7 +1760,7 @@ func (g *Generator) sliceLength(slot ir.SlotID, sliceType types.SliceType) ir.Op
 }
 
 func (g *Generator) storeForEachElement(iterableSlot ir.SlotID, iterableType types.Type, index ir.Operand, elementSlot ir.SlotID) {
-	elementPointer := g.forEachElementPointer(iterableSlot, iterableType, index, false)
+	elementPointer := g.forEachElementPointer(iterableSlot, iterableType, index, false, nil)
 	pointerType := types.Underlying(elementPointer.Type).(types.PointerType)
 	elementID := g.currentFunction.NewValueOfType(pointerType.Base)
 	g.Emit(ir.LoadPtr{Dest: elementID, Ptr: elementPointer})
@@ -1766,6 +1777,7 @@ func (g *Generator) forEachElementPointer(
 	iterableType types.Type,
 	index ir.Operand,
 	mutable bool,
+	arrayBase *ir.Operand,
 ) ir.Operand {
 	var base ir.Operand
 	var elementType types.Type
@@ -1782,9 +1794,13 @@ func (g *Generator) forEachElementPointer(
 		base = ir.ValueOperand(basePtrID, types.PointerType{Base: t.Base})
 	case types.ArrayType:
 		elementType = t.Base
-		arrayPtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: t})
-		g.Emit(ir.AddressOf{Dest: arrayPtrID, Slot: iterableSlot})
-		base = ir.ValueOperand(arrayPtrID, types.PointerType{Base: t})
+		if arrayBase != nil {
+			base = *arrayBase
+		} else {
+			arrayPtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: t})
+			g.Emit(ir.AddressOf{Dest: arrayPtrID, Slot: iterableSlot})
+			base = ir.ValueOperand(arrayPtrID, types.PointerType{Base: t})
+		}
 	}
 	elementPointerType := types.PointerType{Base: elementType, Mutable: mutable}
 	elementPtrID := g.currentFunction.NewValueOfType(elementPointerType)
