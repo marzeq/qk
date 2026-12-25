@@ -1,0 +1,7 @@
+module main
+let identity(value: usz): usz = value
+let incomplete(flag: bool): i32 {
+  let values: [2]i32 = [1, 2]
+  let _ = values[identity(if flag { return 1 } else { 0 })]
+}
+let main() {}

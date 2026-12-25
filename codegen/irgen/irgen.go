@@ -1166,6 +1166,9 @@ func (g *Generator) generateAssignment(node *parser.AssignmentNode) {
 
 	case *parser.IndexExprNode:
 		elementPtr := g.generateIndexAddress(n)
+		if g.currentBlockHasTerminator() {
+			return
+		}
 		value := g.GenerateExpr(node.Value)
 		if g.currentBlockHasTerminator() {
 			return
@@ -1214,6 +1217,9 @@ func (g *Generator) generateCompoundAssignment(node *parser.AssignmentNode) {
 	}
 
 	address := g.generateAddressOfExpr(node.Assignee)
+	if g.currentBlockHasTerminator() {
+		return
+	}
 	currentID := g.currentFunction.NewValueOfType(node.Assignee.GetType())
 	g.Emit(ir.LoadPtr{Dest: currentID, Ptr: address})
 	left := ir.ValueOperand(currentID, node.Assignee.GetType())
@@ -1231,12 +1237,18 @@ func (g *Generator) generateControlKeyword(node *parser.ControlKeywordNode) {
 			value = ir.ZeroConstOperand(multi)
 			for i, expr := range node.ReturnValues {
 				item := g.GenerateExpr(expr)
+				if g.currentBlockHasTerminator() {
+					return
+				}
 				dest := g.currentFunction.NewValueOfType(multi)
 				g.Emit(ir.InsertValue{Dest: dest, Aggregate: value, Value: item, Index: i})
 				value = ir.ValueOperand(dest, multi)
 			}
 		} else if node.ReturnValue != nil {
 			value = g.GenerateExpr(node.ReturnValue)
+			if g.currentBlockHasTerminator() {
+				return
+			}
 		}
 		g.emitDefersUntil(0)
 		if g.currentBlockHasTerminator() {
@@ -2001,6 +2013,9 @@ func (g *Generator) generateBlockExpr(node *parser.BlockNode) ir.Operand {
 
 func (g *Generator) generateIndexExpr(node *parser.IndexExprNode) ir.Operand {
 	elementPtr := g.generateIndexAddress(node)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(node.GetType())
+	}
 	dst := g.currentFunction.NewValueOfType(node.GetType())
 	g.Emit(ir.LoadPtr{Dest: dst, Ptr: elementPtr})
 	return ir.ValueOperand(dst, node.GetType())
@@ -2014,6 +2029,9 @@ func (g *Generator) generateIndexAddress(node *parser.IndexExprNode) ir.Operand 
 	switch subjectType := types.Underlying(node.Subject.GetType()).(type) {
 	case types.SliceType:
 		slicePtr := g.generateAddressOfExpr(node.Subject)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(types.PointerType{Base: node.GetType()})
+		}
 		dataPtrPtrID := g.currentFunction.NewValueOfType(types.PointerType{Base: types.PointerType{Base: subjectType.Base}})
 		g.Emit(ir.FieldAddress{
 			Dest:  dataPtrPtrID,
@@ -2036,18 +2054,27 @@ func (g *Generator) generateIndexAddress(node *parser.IndexExprNode) ir.Operand 
 
 	case types.ArrayType:
 		base = g.generateAddressOfExpr(node.Subject)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(types.PointerType{Base: node.GetType()})
+		}
 		arrayObject = true
 		length = ir.IntConstOperand(strconv.Itoa(subjectType.Length), types.PrimitiveUsz)
 		checked = true
 
 	case types.PointerType:
 		base = g.GenerateExpr(node.Subject)
+		if g.currentBlockHasTerminator() {
+			return ir.ZeroConstOperand(types.PointerType{Base: node.GetType()})
+		}
 
 	default:
 		panic(fmt.Sprintf("cannot generate index expression for %T", subjectType))
 	}
 
 	index := g.GenerateExpr(node.Index)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(types.PointerType{Base: node.GetType()})
+	}
 	if checked {
 		g.emitIndexBoundsCheck(index, length)
 	}

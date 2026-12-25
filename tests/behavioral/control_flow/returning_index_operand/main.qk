@@ -1,0 +1,42 @@
+module main
+let identity(value: usz): usz = value
+let choose(value: []i32, ignored: usz): []i32 { let _ = ignored; return value }
+let pointer(value: *i32, ignored: usz): *i32 { let _ = ignored; return value }
+let mut trace: i32 = 0
+let mark(value: i32) { trace = trace * 10 + value }
+let direct(flag: bool): i32 {
+  defer mark(1)
+  let values: [2]i32 = [1, 2]
+  return values[identity(if flag { return 1 } else { return 2 })]
+}
+let no_fallback(flag: bool): i32 {
+  let values: [2]i32 = [1, 2]
+  let _ = values[identity(if flag { return 3 } else { return 4 })]
+}
+let assignment(flag: bool): i32 {
+  let mut values: [2]i32 = [1, 2]
+  values[identity(if flag { return 5 } else { return 6 })] = 9
+}
+let compound(flag: bool): i32 {
+  let mut values: [2]i32 = [1, 2]
+  values[identity(if flag { return 7 } else { return 8 })] += 9
+}
+let slice_subject(flag: bool): i32 {
+  let values: [2]i32 = [1, 2]
+  let view: []i32 = values[:]
+  return choose(view, if flag { return 9 } else { return 10 })[0]
+}
+let pointer_subject(flag: bool): i32 {
+  let value: i32 = 1
+  return pointer(value.&, if flag { return 11 } else { return 12 })[0]
+}
+let main() {
+  assert(direct(true) == 1 && direct(false) == 2 && trace == 11)
+  assert(no_fallback(true) == 3 && no_fallback(false) == 4)
+  assert(assignment(true) == 5 && assignment(false) == 6)
+  assert(compound(true) == 7 && compound(false) == 8)
+  assert(slice_subject(true) == 9 && slice_subject(false) == 10)
+  assert(pointer_subject(true) == 11 && pointer_subject(false) == 12)
+  assert($no_fallback(false) == 4 && $assignment(true) == 5 && $compound(false) == 8)
+  assert($slice_subject(true) == 9 && $pointer_subject(false) == 12)
+}
