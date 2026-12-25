@@ -1,0 +1,6 @@
+module main
+let noop() {}
+let incomplete(flag: bool): i32 {
+  for defer { if flag { return 1 } }; false; noop() {}
+}
+let main() {}

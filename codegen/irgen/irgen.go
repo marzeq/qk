@@ -1283,7 +1283,9 @@ func (g *Generator) pushLoopTargets(breakTarget, continueTarget ir.BlockID) func
 func (g *Generator) generateFor(node *parser.ForNode) {
 	prevEnv := g.currentEnv
 	g.currentEnv = NewEnv(prevEnv)
+	g.deferScopes = append(g.deferScopes, nil)
 	defer func() {
+		g.deferScopes = g.deferScopes[:len(g.deferScopes)-1]
 		g.currentEnv = prevEnv
 	}()
 
@@ -1385,7 +1387,14 @@ func (g *Generator) generateFor(node *parser.ForNode) {
 
 	if postBlock != nil {
 		g.currentBlock = postBlock
+		// The post statement executes once per iteration, so its defers belong
+		// to that execution rather than accumulating in the loop scope.
+		g.deferScopes = append(g.deferScopes, nil)
 		g.GenerateNode(post)
+		if !g.currentBlockHasTerminator() {
+			g.emitCurrentScopeDefers()
+		}
+		g.deferScopes = g.deferScopes[:len(g.deferScopes)-1]
 		if !g.currentBlockHasTerminator() {
 			if conditionBlock != nil {
 				g.Emit(ir.Jump{Target: conditionBlock.ID})
@@ -1396,6 +1405,7 @@ func (g *Generator) generateFor(node *parser.ForNode) {
 	}
 
 	g.currentBlock = endBlock
+	g.emitCurrentScopeDefers()
 }
 
 func (g *Generator) generateRangeFor(node *parser.RangeForNode) {

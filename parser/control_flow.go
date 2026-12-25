@@ -42,7 +42,13 @@ func NodeFallsThrough(node Node) bool {
 		case 1:
 			return NodeFallsThrough(n.ExprsOrStmts[0])
 		case 3:
-			return NodeFallsThrough(n.ExprsOrStmts[0]) && NodeFallsThrough(n.ExprsOrStmts[1])
+			if !NodeFallsThrough(n.ExprsOrStmts[0]) || !NodeFallsThrough(n.ExprsOrStmts[1]) {
+				return false
+			}
+			if deferred, ok := n.ExprsOrStmts[0].(*DeferNode); ok {
+				return NodeFallsThrough(deferred.Action)
+			}
+			return true
 		}
 		return true
 	case *RangeForNode:

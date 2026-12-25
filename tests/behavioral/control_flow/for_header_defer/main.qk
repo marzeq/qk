@@ -1,0 +1,62 @@
+module main
+let mut trace: i32 = 0
+let mark(value: i32) { trace = trace * 10 + value }
+
+let natural() {
+  defer mark(9)
+  for defer mark(1); false; mark(0) {}
+  assert(trace == 1)
+}
+let broken() {
+  for defer mark(2); true; mark(0) {
+    defer mark(3)
+    break
+  }
+}
+let continued() {
+  let mut i: i32 = 0
+  for defer mark(4); i < 2; i += 1 {
+    defer mark(5)
+    continue
+  }
+}
+let returning(): i32 {
+  defer mark(8)
+  for defer mark(7); true; mark(0) {
+    defer mark(6)
+    return 42
+  }
+  return 0
+}
+let defer_return(): i32 {
+  for defer { return 11 }; false; mark(0) {}
+}
+let post_defer() {
+  let mut count: i32 = 0
+  for mark(1); count < 2; defer mark(2) {
+    count += 1
+    mark(3)
+  }
+}
+let staged(): i32 {
+  let mut n: i32 = 0
+  for defer { n += 1 }; false; n += 1 {}
+  return n
+}
+let main() {
+  natural()
+  assert(trace == 19)
+  trace = 0
+  broken()
+  assert(trace == 32)
+  trace = 0
+  continued()
+  assert(trace == 554)
+  trace = 0
+  assert(returning() == 42 && trace == 678)
+  assert(defer_return() == 11 && $defer_return() == 11)
+  trace = 0
+  post_defer()
+  assert(trace == 13232)
+  assert(staged() == 1 && $staged() == 1)
+}

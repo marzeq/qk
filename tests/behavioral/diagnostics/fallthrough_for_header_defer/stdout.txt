@@ -1,0 +1,13 @@
+Error: <CASE>/main.qk:3:33
+   1 | module main
+   2 | let noop() {}
+   3 | let incomplete(flag: bool): i32 {
+     |                                 ^
+   4 |   for defer { if flag { return 1 } }; false; noop() {}
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   5 | }
+     | ^
+   6 | let main() {}
+   7 | 
+
+non-void function may fall through without returning a value
