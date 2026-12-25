@@ -2379,19 +2379,21 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 	case *parser.SliceExprNode:
 		v.validateExpr(n.Subject)
 		if n.Start != nil {
+			if cast, ok := n.Start.(*parser.CastNode); ok && cast.ToType == nil && types.IsUntyped(cast.Operand.GetType()) {
+				cast.Operand = v.validateExprWithExpected(cast.Operand, cast.GetType())
+			}
 			v.validateExpr(n.Start)
 			if !types.IsInteger(n.Start.GetType()) {
 				v.errorf(n.Start, "slice start must be integer")
-			} else {
-				n.Start = v.validateExprWithExpected(n.Start, types.PrimitiveUsz)
 			}
 		}
 		if n.End != nil {
+			if cast, ok := n.End.(*parser.CastNode); ok && cast.ToType == nil && types.IsUntyped(cast.Operand.GetType()) {
+				cast.Operand = v.validateExprWithExpected(cast.Operand, cast.GetType())
+			}
 			v.validateExpr(n.End)
 			if !types.IsInteger(n.End.GetType()) {
 				v.errorf(n.End, "slice end must be integer")
-			} else {
-				n.End = v.validateExprWithExpected(n.End, types.PrimitiveUsz)
 			}
 		}
 		if anyErrorExpression(n.Subject, n.Start, n.End) {

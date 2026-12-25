@@ -1,0 +1,6 @@
+module main
+let main() {
+  let values: [3]i32 = [1, 2, 3]
+  let end: u64 = 4294967297
+  let _ = values[0:end]
+}

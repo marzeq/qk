@@ -2136,19 +2136,43 @@ func (g *Generator) generateSliceExpr(node *parser.SliceExprNode) ir.Operand {
 		end = g.GenerateExpr(node.End)
 	}
 
+	// Compare in u64 before converting to the target pointer width. Signed
+	// bounds need a separate negative check, and wide bounds must not wrap on
+	// targets with narrower pointers.
+	toU64 := func(value ir.Operand) ir.Operand {
+		if value.Type.Equals(types.PrimitiveU64) {
+			return value
+		}
+		id := g.currentFunction.NewValueOfType(types.PrimitiveU64)
+		g.Emit(ir.Cast{Dest: id, From: value, To: types.PrimitiveU64})
+		return ir.ValueOperand(id, types.PrimitiveU64)
+	}
+	wideStart, wideEnd := toU64(start), toU64(end)
 	startAfterEnd := g.currentFunction.NewValueOfType(types.PrimitiveBool)
-	g.Emit(ir.CmpGt{Dest: startAfterEnd, Left: start, Right: end})
+	g.Emit(ir.CmpGt{Dest: startAfterEnd, Left: wideStart, Right: wideEnd})
 	var invalid ir.Operand = ir.ValueOperand(startAfterEnd, types.PrimitiveBool)
+	addInvalid := func(condition ir.Operand) {
+		id := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+		g.Emit(ir.LogicalOr{Dest: id, Left: invalid, Right: condition})
+		invalid = ir.ValueOperand(id, types.PrimitiveBool)
+	}
+	for _, bound := range []ir.Operand{start, end} {
+		if types.IsSigned(bound.Type) {
+			negative := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+			g.Emit(ir.CmpLt{Dest: negative, Left: bound, Right: ir.IntConstOperand("0", bound.Type)})
+			addInvalid(ir.ValueOperand(negative, types.PrimitiveBool))
+		}
+	}
 	if checkEndAgainstLength {
 		endAfterLength := g.currentFunction.NewValueOfType(types.PrimitiveBool)
-		g.Emit(ir.CmpGt{Dest: endAfterLength, Left: end, Right: length})
-		invalidID := g.currentFunction.NewValueOfType(types.PrimitiveBool)
-		g.Emit(ir.LogicalOr{
-			Dest:  invalidID,
-			Left:  invalid,
-			Right: ir.ValueOperand(endAfterLength, types.PrimitiveBool),
-		})
-		invalid = ir.ValueOperand(invalidID, types.PrimitiveBool)
+		g.Emit(ir.CmpGt{Dest: endAfterLength, Left: wideEnd, Right: toU64(length)})
+		addInvalid(ir.ValueOperand(endAfterLength, types.PrimitiveBool))
+	} else {
+		maxID := g.currentFunction.NewValueOfType(types.PrimitiveUsz)
+		g.Emit(ir.BitwiseNot{Dest: maxID, Operand: ir.IntConstOperand("0", types.PrimitiveUsz)})
+		tooLarge := g.currentFunction.NewValueOfType(types.PrimitiveBool)
+		g.Emit(ir.CmpGt{Dest: tooLarge, Left: wideEnd, Right: toU64(ir.ValueOperand(maxID, types.PrimitiveUsz))})
+		addInvalid(ir.ValueOperand(tooLarge, types.PrimitiveBool))
 	}
 
 	panicBlock := g.currentFunction.NewBlock("slice.bounds.panic")
@@ -2163,6 +2187,15 @@ func (g *Generator) generateSliceExpr(node *parser.SliceExprNode) ir.Operand {
 	g.emitRuntimePanic("slice bounds out of range")
 
 	g.currentBlock = validBlock
+	toUsz := func(value ir.Operand) ir.Operand {
+		if value.Type.Equals(types.PrimitiveUsz) {
+			return value
+		}
+		id := g.currentFunction.NewValueOfType(types.PrimitiveUsz)
+		g.Emit(ir.Cast{Dest: id, From: value, To: types.PrimitiveUsz})
+		return ir.ValueOperand(id, types.PrimitiveUsz)
+	}
+	start, end = toUsz(start), toUsz(end)
 	slicedDataID := g.currentFunction.NewValueOfType(types.PointerType{Base: resultType.Base})
 	g.Emit(ir.ElementAddress{
 		Dest:    slicedDataID,

@@ -1,0 +1,8 @@
+module main
+let check(): bool {
+  let values: [2]i32 = [1, 2]
+  let start: i32 = -1
+  let _ = values[start:1]
+  return true
+}
+let main() { assert($check()) }

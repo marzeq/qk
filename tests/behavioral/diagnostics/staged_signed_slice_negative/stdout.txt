@@ -1,0 +1,8 @@
+Error: <CASE>/main.qk:8:21
+   6 |   return true
+   7 | }
+   8 | let main() { assert($check()) }
+     |                     ^^^^^^^^
+   9 | 
+
+in compile-time call to check: in compile-time call to __qk_panic: compile-time panic: slice bounds out of range

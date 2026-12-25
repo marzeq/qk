@@ -1,0 +1,7 @@
+module main
+let main() {
+  let value: i32 = 1
+  let pointer = value.&
+  let start: i32 = -1
+  let _ = pointer[start:1]
+}

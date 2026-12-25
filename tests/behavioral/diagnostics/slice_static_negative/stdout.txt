@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:4:18
+   2 | let main() {
+   3 |   let values: [3]i32 = [1, 2, 3]
+   4 |   let _ = values[(-1).(i32):2]
+     |                  ^^^^^^^^^^
+   5 | }
+   6 | 
+
+slice start cannot be negative

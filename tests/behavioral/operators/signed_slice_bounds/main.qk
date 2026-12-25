@@ -1,0 +1,21 @@
+module main
+let check(): bool {
+  let values: [3]i32 = [1, 2, 3]
+  let start: i32 = 1
+  let end: i64 = 3
+  let view = values[start:end]
+  let start2: i8 = 0
+  let end2: u16 = 1
+  let sub = view[start2:end2]
+  return len(view) == 2 && view[0] == 2 && len(sub) == 1 && sub[0] == 2 && len(values[start:]) == 2
+}
+let main() {
+  assert(check())
+  assert($check())
+  let values: [3]i32 = [1, 2, 3]
+  let p = values[0].&
+  let start: i32 = 1
+  let end: i64 = 3
+  let view = p[start:end]
+  assert(len(view) == 2 && view[0] == 2)
+}
