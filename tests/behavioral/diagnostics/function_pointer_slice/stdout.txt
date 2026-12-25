@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:14
+   3 | let main() {
+   4 |   let p: *(i32): i32 = f
+   5 |   let view = p[0:1]
+     |              ^^^^^^
+   6 |   assert(len(view) == 1)
+   7 | }
+
+cannot slice function pointer
