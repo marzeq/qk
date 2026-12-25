@@ -422,7 +422,7 @@ func (v *Validator) validateNode(node parser.Node) {
 		}
 
 	case *parser.DeferNode:
-		v.validateNode(n.Action)
+		v.validateStatement(n.Action)
 
 	case parser.ExpressionNode:
 		v.validateExpr(n)

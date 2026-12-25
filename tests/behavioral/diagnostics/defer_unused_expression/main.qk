@@ -1,0 +1,4 @@
+module main
+let main() {
+  defer 1.(i32)
+}

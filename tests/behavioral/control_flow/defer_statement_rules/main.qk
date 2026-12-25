@@ -1,0 +1,14 @@
+module main
+let mut trace: i32 = 0
+let value(): i32 { trace = trace * 10 + 1; return 42 }
+let record() { trace = trace * 10 + 2 }
+let check() {
+  defer value()
+  defer record()
+  defer { let _ = 1.(i32) }
+}
+let main() {
+  value()
+  check()
+  assert(trace == 121)
+}
