@@ -2410,6 +2410,9 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 			}
 			if !types.IsComplete(pointerType.Base) {
 				v.errorf(n, "cannot slice pointer to incomplete type %v", pointerType.Base)
+			} else if size, _, err := qktarget.LayoutOf(pointerType.Base, v.analyser.targetTriple); err == nil && size == 0 {
+				v.errorf(n, "cannot slice pointer to zero-sized type %v", pointerType.Base)
+				n.SetType(types.ErrorType{})
 			}
 		}
 		if isArray {

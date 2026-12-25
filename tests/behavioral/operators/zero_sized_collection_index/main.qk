@@ -5,6 +5,8 @@ let check(): bool {
   let view: []Empty = values[:]
   let _ = values[1]
   let _ = view[1]
+  let sub = view[1:2]
+  if len(sub) != 1 { return false }
   return true
 }
 let main() {
@@ -13,4 +15,5 @@ let main() {
   let number: i32 = 12
   let ptr = number.&
   assert(ptr[0] == 12)
+  assert(len(ptr[0:1]) == 1)
 }

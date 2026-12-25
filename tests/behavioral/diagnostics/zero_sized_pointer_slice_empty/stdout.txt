@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:11
+   3 | let main() {
+   4 |   let value: Empty = .{}
+   5 |   let _ = value.&[0:0]
+     |           ^^^^^^^^^^^^
+   6 | }
+   7 | 
+
+cannot slice pointer to zero-sized type ..Empty

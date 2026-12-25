@@ -1,0 +1,6 @@
+module main
+let Empty = struct {}
+let main() {
+  let value: Empty = .{}
+  let _ = value.&[0:0]
+}

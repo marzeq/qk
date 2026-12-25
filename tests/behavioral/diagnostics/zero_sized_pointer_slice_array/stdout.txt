@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:11
+   3 |   let value: [0]i32 = []
+   4 |   let pointer = value.&
+   5 |   let _ = pointer[:1]
+     |           ^^^^^^^^^^^
+   6 | }
+   7 | 
+
+cannot slice pointer to zero-sized type [0]i32

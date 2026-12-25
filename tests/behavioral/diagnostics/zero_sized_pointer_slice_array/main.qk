@@ -1,0 +1,6 @@
+module main
+let main() {
+  let value: [0]i32 = []
+  let pointer = value.&
+  let _ = pointer[:1]
+}
