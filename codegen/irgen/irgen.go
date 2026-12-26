@@ -1055,6 +1055,9 @@ func (g *Generator) generateDeclaration(node *parser.DeclarationNode) {
 
 func (g *Generator) generateMultiDeclaration(node *parser.MultiDeclarationNode) {
 	bundle := g.GenerateExpr(node.Value)
+	if g.currentBlockHasTerminator() {
+		return
+	}
 	result := bundle.Type.(types.MultipleReturnType)
 	for i, sym := range node.Symbols {
 		if sym == nil {
@@ -2479,6 +2482,9 @@ func (g *Generator) generateArrayBorrow(operand parser.ExpressionNode, targetTyp
 
 func (g *Generator) generateSliceToArrayCast(node *parser.CastNode, targetType types.Type, sourceSlice types.SliceType, targetArray types.ArrayType) ir.Operand {
 	source := g.GenerateExpr(node.Operand)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(node.GetType())
+	}
 	dataID := g.currentFunction.NewValueOfType(types.PointerType{Base: sourceSlice.Base})
 	g.Emit(ir.ExtractValue{Dest: dataID, Aggregate: source, Index: 0})
 	data := ir.ValueOperand(dataID, types.PointerType{Base: sourceSlice.Base})
