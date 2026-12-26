@@ -1,0 +1,87 @@
+module main
+
+let identity(n: isz): isz = n
+let pointer(p: *i32, ignored: isz): *i32 { let _ = ignored; return p }
+let mut trace: i32 = 0
+let mark_offset(): isz { trace = trace * 10 + 1; return 0 }
+let mark_pointer(p: *i32): *i32 { trace = trace * 10 + 2; return p }
+let mark_defer() { trace = trace * 10 + 3 }
+
+let offset_right(flag: bool): i32 {
+  defer mark_defer()
+  let value: i32 = 7
+  let q = mark_pointer(value.&) + identity(if flag { return 1 } else { return 2 })
+  let _ = q
+  return 3
+}
+let offset_left(flag: bool): i32 {
+  let value: i32 = 7
+  let q = identity(if flag { return 4 } else { return 5 }) + mark_pointer(value.&)
+  let _ = q
+  return 6
+}
+let pointer_left(flag: bool): i32 {
+  let value: i32 = 7
+  let q = pointer(value.&, if flag { return 7 } else { return 8 }) + mark_offset()
+  let _ = q
+  return 9
+}
+let pointer_right(flag: bool): i32 {
+  let value: i32 = 7
+  let q = mark_offset() + pointer(value.&, if flag { return 10 } else { return 11 })
+  let _ = q
+  return 12
+}
+let subtract(flag: bool): i32 {
+  let value: i32 = 7
+  let q = mark_pointer(value.&) - identity(if flag { return 13 } else { return 14 })
+  let _ = q
+  return 15
+}
+let difference_left(flag: bool): i32 {
+  let value: i32 = 7
+  let q = pointer(value.&, if flag { return 16 } else { return 17 }) - mark_pointer(value.&)
+  let _ = q
+  return 18
+}
+let difference_right(flag: bool): i32 {
+  let value: i32 = 7
+  let q = mark_pointer(value.&) - pointer(value.&, if flag { return 19 } else { return 20 })
+  let _ = q
+  return 21
+}
+let partial(flag: bool): i32 {
+  let values: [2]i32 = [7, 8]
+  let q = values[0].& + identity(if flag { return 22 } else { 1 })
+  return q.*
+}
+let staged(flag: bool): i32 {
+  let value: i32 = 7
+  let q = value.& + identity(if flag { return 23 } else { return 24 })
+  let _ = q
+  return 25
+}
+let staged_difference(flag: bool): i32 {
+  let value: i32 = 7
+  let q = value.& - pointer(value.&, if flag { return 26 } else { return 27 })
+  let _ = q
+  return 28
+}
+let main() {
+  assert(offset_right(true) == 1 && trace == 23)
+  trace = 0
+  assert(offset_right(false) == 2 && trace == 23)
+  trace = 0
+  assert(offset_left(true) == 4 && offset_left(false) == 5 && trace == 0)
+  assert(pointer_left(true) == 7 && pointer_left(false) == 8 && trace == 0)
+  assert(pointer_right(true) == 10 && trace == 1)
+  trace = 0
+  assert(subtract(false) == 14 && trace == 2)
+  trace = 0
+  assert(difference_left(true) == 16 && difference_left(false) == 17 && trace == 0)
+  assert(difference_right(false) == 20 && trace == 2)
+  assert(partial(true) == 22 && partial(false) == 8)
+  assert($staged(true) == 23 && $staged(false) == 24)
+  assert($staged_difference(true) == 26 && $staged_difference(false) == 27)
+  assert($partial(true) == 22 && $partial(false) == 8)
+}

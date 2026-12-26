@@ -4506,7 +4506,13 @@ func (g *Generator) generateTraitNilComparison(node *parser.BinaryOpNode, traitN
 
 func (g *Generator) generatePointerOffset(node *parser.BinaryOpNode, subtract bool) ir.Operand {
 	left := g.GenerateExpr(node.Operand1)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(node.GetType())
+	}
 	right := g.GenerateExpr(node.Operand2)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(node.GetType())
+	}
 	pointer, offset := left, right
 	if _, leftIsPtr := types.Underlying(left.Type).(types.PointerType); !leftIsPtr {
 		pointer, offset = right, left
@@ -4525,7 +4531,13 @@ func (g *Generator) generatePointerOffset(node *parser.BinaryOpNode, subtract bo
 
 func (g *Generator) generatePointerDifference(node *parser.BinaryOpNode, elementType types.Type) ir.Operand {
 	left := g.GenerateExpr(node.Operand1)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(node.GetType())
+	}
 	right := g.GenerateExpr(node.Operand2)
+	if g.currentBlockHasTerminator() {
+		return ir.ZeroConstOperand(node.GetType())
+	}
 
 	bytesID := g.currentFunction.NewValueOfType(types.PrimitiveIsz)
 	g.Emit(ir.PointerDifferenceBytes{Dest: bytesID, Left: left, Right: right})
