@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:13
+   3 |   let value: i32 = 1
+   4 |   let p = value.&
+   5 |   let _ = p[-9223372036854775809]
+     |             ^^^^^^^^^^^^^^^^^^^^
+   6 | }
+   7 | 
+
+integer literal -9223372036854775809 is out of range for isz

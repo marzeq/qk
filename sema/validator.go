@@ -2337,7 +2337,7 @@ func (v *Validator) validateExpr(node parser.ExpressionNode) {
 
 	case *parser.IndexExprNode:
 		v.validateExpr(n.Subject)
-		// Attribution wraps untyped indices in a compiler-generated usz cast.
+		// Attribution wraps untyped indices in a compiler-generated integer cast.
 		// Type the whole expression before validation so its operands do not
 		// reach IR generation as untyped integers.
 		if cast, ok := n.Index.(*parser.CastNode); ok && cast.ToType == nil && types.IsUntyped(cast.Operand.GetType()) {

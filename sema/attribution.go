@@ -833,9 +833,15 @@ func (a *Attributor) attributeExpr(node parser.ExpressionNode) {
 
 		switch n.Index.GetType().(type) {
 		case types.UntypedInt:
+			indexType := types.Type(types.PrimitiveUsz)
+			if _, pointer := types.Underlying(n.Subject.GetType()).(types.PointerType); pointer {
+				if value, known := staticIntegerValue(n.Index); known && value.Sign() < 0 {
+					indexType = types.PrimitiveIsz
+				}
+			}
 			n.Index = &parser.CastNode{
 				Operand: n.Index,
-				Type:    types.PrimitiveUsz,
+				Type:    indexType,
 			}
 		case types.UntypedFloat:
 			a.errorf(n, "cannot use untyped float as index; cast to integer type")
