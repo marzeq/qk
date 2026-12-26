@@ -1,0 +1,6 @@
+module main
+let main() {
+  let count: usz = 2
+  let values: [count]i32 = ---
+  let _ = len(values)
+}

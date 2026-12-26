@@ -2,9 +2,9 @@
   "features": [
     {
       "name": "bindings and literals",
-      "positive": ["basic_syntax/values", "basic_syntax/global_slice_backing", "basic_syntax/global_staged_slice_count", "basic_syntax/float_literal_rounding", "basic_syntax/global_acyclic_initialization", "basic_syntax/global_forward_initialization"],
+      "positive": ["basic_syntax/values", "basic_syntax/array_length_comptime", "basic_syntax/global_slice_backing", "basic_syntax/global_staged_slice_count", "basic_syntax/float_literal_rounding", "basic_syntax/global_acyclic_initialization", "basic_syntax/global_forward_initialization"],
       "negative": [
-        "diagnostics/global_slice_dynamic_count",
+        "diagnostics/array_length_cycle", "diagnostics/array_length_runtime_local", "diagnostics/array_length_wrong_type", "diagnostics/array_length_staged_wrong_type", "diagnostics/array_length_negative", "diagnostics/global_slice_dynamic_count",
         "basic_syntax/immutable_assignment",
         "basic_syntax/overflow",
         "basic_syntax/malformed_literal",

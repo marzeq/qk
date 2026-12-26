@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:4:16
+   2 | let main() {
+   3 |   let count: usz = 2
+   4 |   let values: [count]i32 = ---
+     |                ^^^^^
+   5 |   let _ = len(values)
+   6 | }
+
+undefined identifier "count"

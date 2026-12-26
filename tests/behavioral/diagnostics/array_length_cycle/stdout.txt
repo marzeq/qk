@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:3:16
+   1 | module main
+   2 | let count(): usz {
+   3 |   let values: [count()]i32 = ---
+     |                ^^^^^^^
+   4 |   return len(values)
+   5 | }
+
+compile-time expressions have cyclic or unavailable dependencies

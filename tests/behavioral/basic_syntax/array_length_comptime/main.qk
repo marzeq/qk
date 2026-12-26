@@ -1,0 +1,29 @@
+module main
+let count(): usz = 2
+let nested_count(): usz {
+  let value: [count()]i32 = [1, 2]
+  return len(value)
+}
+let size($N: usz): usz = N
+let Box($T: type) = struct { data: [count()]T }
+let Sized($N: usz) = struct { data: [size(N)]i32 }
+let P = struct { a: [count()]i32 }
+let Alias = [count()]i32
+let values: [count()]i32 = [1, 2]
+let point: P = .{a = [3, 4]}
+let sized(): [count()]i32 = [5, 6]
+let main() {
+  let box = Box(i32).{data = [1, 2]}
+  let sized_box = Sized($3).{data = [1, 2, 3]}
+  assert(len(box.data) == 2 && len(sized_box.data) == 3)
+  let nested: [nested_count()]i32 = [1, 2]
+  assert(len(nested) == 2)
+  let local: [count()]i32 = [1, 2]
+  let uninitialized: [count()]i32 = ---
+  let longer: [count() + 1]i32 = [7, 8, 9]
+  let explicit: [$count()]i32 = [4, 5]
+  let aliased: Alias = sized()
+  assert(len(local) == 2 && local[0] == 1 && local[1] == 2)
+  assert(len(uninitialized) == 2 && len(longer) == 3 && len(explicit) == 2)
+  assert(len(values) == 2 && len(point.a) == 2 && aliased[1] == 6)
+}

@@ -1,0 +1,9 @@
+module main
+let count(): usz {
+  let values: [count()]i32 = ---
+  return len(values)
+}
+let main() {
+  let values: [count()]i32 = ---
+  let _ = len(values)
+}

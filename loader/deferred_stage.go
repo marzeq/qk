@@ -15,7 +15,8 @@ func ConfigureDeferredStage(analyser *sema.Analyser, config StageConfig, environ
 		selector := &stageSelector{
 			config: config, module: module, specializing: true,
 			bindings: make(map[string]stageValue), evaluated: make(map[parser.ExpressionNode]stageValue),
-			unresolved: make(map[parser.ExpressionNode]int), typeBindings: bindings,
+			arrayLengthExpressions: make(map[parser.ExpressionNode]bool),
+			unresolved:             make(map[parser.ExpressionNode]int), typeBindings: bindings,
 			spreadAliases: make(map[string]bool), spreadExpressions: make(map[parser.ExpressionNode]int),
 		}
 		for name, bound := range bindings {

@@ -272,9 +272,15 @@ func (a *Analyser) resolveTypeNodeAt(n parser.TypeNode, indirect bool) types.Typ
 		}
 
 	case *parser.ArrayTypeNode:
+		if literal, ok := t.Length.(*parser.IntegerLiteralNode); ok && literal.ResolvedType != nil &&
+			!types.CanCoerceForTarget(literal.ResolvedType.Value, types.PrimitiveUsz, a.pointerBits) {
+			a.errorf(t.Length, "cannot use %v as usz", literal.ResolvedType.Value)
+			return types.ErrorType{}
+		}
 		length, ok := staticIntegerValue(t.Length)
-		if !ok || !length.IsInt64() || length.Sign() < 0 || length.BitLen() >= strconv.IntSize {
-			if types.HasError(t.Length.GetType()) {
+		if !ok || !length.IsInt64() || length.Sign() < 0 || length.BitLen() >= strconv.IntSize ||
+			(a.pointerBits > 0 && length.BitLen() > a.pointerBits) {
+			if t.Length.GetType() != nil && types.HasError(t.Length.GetType()) {
 				return types.ErrorType{}
 			}
 			a.errorf(t.Length, "array length must be a non-negative compile-time integer")

@@ -79,30 +79,32 @@ type stageValue struct {
 }
 
 type stageSelector struct {
-	config                StageConfig
-	module                string
-	bindings              map[string]stageValue
-	evaluated             map[parser.ExpressionNode]stageValue
-	statementExpressions  map[parser.ExpressionNode]bool
-	unresolved            map[parser.ExpressionNode]int
-	nextExpressionOrder   int
-	needsIR               bool
-	syntheticID           int
-	environment           *StageEnvironment
-	coreBuildImported     bool
-	inFunction            bool
-	parameterizedFunction *parser.FunctionDefNode
-	parameterizedAlias    *parser.TypeAliasNode
-	specializing          bool
-	stageMinimal          bool
-	stagingAliasName      string
-	typeBindings          map[string]types.Type
-	typeFunctions         map[string]bool
-	typeCalls             map[*parser.NamedTypeNode]parser.ExpressionNode
-	spreadAliases         map[string]bool
-	spreadExpressions     map[parser.ExpressionNode]int
-	deferredExpressions   map[parser.ExpressionNode]int
-	currentAlias          string
+	config                 StageConfig
+	module                 string
+	bindings               map[string]stageValue
+	evaluated              map[parser.ExpressionNode]stageValue
+	statementExpressions   map[parser.ExpressionNode]bool
+	unresolved             map[parser.ExpressionNode]int
+	provisionalPending     map[parser.ExpressionNode]int
+	arrayLengthExpressions map[parser.ExpressionNode]bool
+	nextExpressionOrder    int
+	needsIR                bool
+	syntheticID            int
+	environment            *StageEnvironment
+	coreBuildImported      bool
+	inFunction             bool
+	parameterizedFunction  *parser.FunctionDefNode
+	parameterizedAlias     *parser.TypeAliasNode
+	specializing           bool
+	stageMinimal           bool
+	stagingAliasName       string
+	typeBindings           map[string]types.Type
+	typeFunctions          map[string]bool
+	typeCalls              map[*parser.NamedTypeNode]parser.ExpressionNode
+	spreadAliases          map[string]bool
+	spreadExpressions      map[parser.ExpressionNode]int
+	deferredExpressions    map[parser.ExpressionNode]int
+	currentAlias           string
 }
 
 func (s *stageSelector) deferExpression(expression parser.ExpressionNode) {
@@ -125,8 +127,9 @@ func selectCompileTime(root *parser.RootNode, module string, config StageConfig,
 	selector := &stageSelector{
 		config: config, module: module,
 		bindings: make(map[string]stageValue), evaluated: make(map[parser.ExpressionNode]stageValue),
-		statementExpressions: make(map[parser.ExpressionNode]bool),
-		unresolved:           make(map[parser.ExpressionNode]int), environment: environment,
+		statementExpressions:   make(map[parser.ExpressionNode]bool),
+		arrayLengthExpressions: make(map[parser.ExpressionNode]bool),
+		unresolved:             make(map[parser.ExpressionNode]int), environment: environment,
 		typeFunctions: make(map[string]bool), typeCalls: make(map[*parser.NamedTypeNode]parser.ExpressionNode),
 		spreadAliases:     make(map[string]bool),
 		spreadExpressions: make(map[parser.ExpressionNode]int),
@@ -182,10 +185,27 @@ func selectCompileTime(root *parser.RootNode, module string, config StageConfig,
 		}
 		root.Body = body
 	}
-	if selector.needsIR {
+	for selector.needsIR {
+		allPending := selector.unresolved
+		selector.provisionalPending = allPending
+		selector.unresolved = selector.readyStageExpressions(root, allPending)
+		if len(selector.unresolved) == 0 {
+			var first parser.ExpressionNode
+			var firstOrder int
+			for expression, order := range allPending {
+				if first == nil || order < firstOrder {
+					first, firstOrder = expression, order
+				}
+			}
+			if first != nil {
+				return shared.NewError(first.GetLoc(), "compile-time expressions have cyclic or unavailable dependencies")
+			}
+			return fmt.Errorf("compile-time selection has no evaluable expressions")
+		}
 		if err := selector.evaluateUnresolved(root); err != nil {
 			return err
 		}
+		selector.provisionalPending = nil
 		selector.needsIR = false
 		selector.unresolved = make(map[parser.ExpressionNode]int)
 		body, err = selector.selectBody(root.Body)
@@ -193,9 +213,6 @@ func selectCompileTime(root *parser.RootNode, module string, config StageConfig,
 			return err
 		}
 		root.Body = body
-	}
-	if selector.needsIR {
-		return fmt.Errorf("compile-time selection left an unresolved when condition")
 	}
 	for index, node := range root.Body {
 		declaration, ok := node.(*parser.DeclarationNode)
@@ -853,6 +870,24 @@ func (s *stageSelector) selectType(typeNode parser.TypeNode) (parser.TypeNode, e
 		if err == nil {
 			node.Length, err = s.selectExpression(node.Length)
 			node.Length = s.inlineStageExpression(node.Length)
+			if err == nil {
+				if value, resolved := s.evaluated[node.Length]; resolved {
+					node.Length = stageLiteral(value, node.Length.GetLoc())
+				} else if _, literal := node.Length.(*parser.IntegerLiteralNode); !literal {
+					if !s.specializing && (s.parameterizedFunction != nil || s.parameterizedAlias != nil) {
+						if s.parameterizedFunction != nil {
+							s.parameterizedFunction.DeferredStage = true
+						}
+						if s.parameterizedAlias != nil {
+							s.parameterizedAlias.DeferredStage = true
+						}
+					} else {
+						s.arrayLengthExpressions[node.Length] = true
+						s.needsIR = true
+						s.deferExpression(node.Length)
+					}
+				}
+			}
 		}
 	case *parser.DynTypeNode:
 		node.TraitType, err = s.selectType(node.TraitType)
@@ -1524,6 +1559,71 @@ func (s *stageSelector) targetValue(name string) (stageValue, bool) {
 	return stageValue{}, false
 }
 
+// Select expressions whose referenced declarations do not themselves contain
+// pending array lengths or repeated-slice sizes. Later passes resolve the rest.
+func (s *stageSelector) readyStageExpressions(root *parser.RootNode, pending map[parser.ExpressionNode]int) map[parser.ExpressionNode]int {
+	blocked := make(map[string]bool)
+	for _, raw := range root.Body {
+		switch node := raw.(type) {
+		case *parser.FunctionDefNode:
+			if s.hasPendingProvisionalSyntax(node) {
+				blocked[node.Name] = true
+			}
+		case *parser.DeclarationNode:
+			if s.hasPendingProvisionalSyntax(node) {
+				blocked[node.Name] = true
+			}
+		case *parser.TypeAliasNode:
+			if s.hasPendingProvisionalSyntax(node) {
+				blocked[node.Name] = true
+			}
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, raw := range root.Body {
+			var name string
+			var body parser.Node
+			switch node := raw.(type) {
+			case *parser.FunctionDefNode:
+				name, body = node.Name, node.Body
+			case *parser.DeclarationNode:
+				name, body = node.Name, node.Value
+			default:
+				continue
+			}
+			if blocked[name] {
+				continue
+			}
+			references := make(map[string]bool)
+			collectStageFunctionReferences(body, references)
+			for reference := range references {
+				if blocked[reference] {
+					blocked[name] = true
+					changed = true
+					break
+				}
+			}
+		}
+	}
+	ready := make(map[parser.ExpressionNode]int)
+	for expression, order := range pending {
+		references := make(map[string]bool)
+		collectStageFunctionReferences(expression, references)
+		available := true
+		for name := range references {
+			if blocked[name] {
+				available = false
+				break
+			}
+		}
+		if available {
+			ready[expression] = order
+		}
+	}
+	return ready
+}
+
 func (s *stageSelector) evaluateUnresolved(root *parser.RootNode) error {
 	staged := &parser.RootNode{Loc: root.Loc}
 	// An initializer containing an unresolved staged repetition count cannot
@@ -1532,15 +1632,27 @@ func (s *stageSelector) evaluateUnresolved(root *parser.RootNode) error {
 	// and compiled normally after staging resolves the count.
 	deferredGlobals := make(map[string]bool)
 	for _, raw := range root.Body {
-		if declaration, ok := raw.(*parser.DeclarationNode); ok && s.hasPendingRepeatedSlice(declaration.Value) {
+		if declaration, ok := raw.(*parser.DeclarationNode); ok && s.hasPendingProvisionalSyntax(declaration) {
 			deferredGlobals[declaration.Name] = true
+		} else if alias, ok := raw.(*parser.TypeAliasNode); ok && s.hasPendingProvisionalSyntax(alias) {
+			deferredGlobals[alias.Name] = true
 		}
 	}
 	for changed := true; changed; {
 		changed = false
 		for _, raw := range root.Body {
+			if alias, ok := raw.(*parser.TypeAliasNode); ok && !deferredGlobals[alias.Name] && referencesDeferredType(alias.Type, deferredGlobals) {
+				deferredGlobals[alias.Name] = true
+				changed = true
+				continue
+			}
 			declaration, ok := raw.(*parser.DeclarationNode)
 			if !ok || deferredGlobals[declaration.Name] {
+				continue
+			}
+			if referencesDeferredType(declaration.TypeNode, deferredGlobals) {
+				deferredGlobals[declaration.Name] = true
+				changed = true
 				continue
 			}
 			references := make(map[string]bool)
@@ -1556,7 +1668,7 @@ func (s *stageSelector) evaluateUnresolved(root *parser.RootNode) error {
 	}
 	stagedOwners := make(map[string]bool)
 	for _, node := range root.Body {
-		if alias, ok := node.(*parser.TypeAliasNode); ok && alias.Name != s.stagingAliasName && !s.spreadAliases[alias.Name] {
+		if alias, ok := node.(*parser.TypeAliasNode); ok && alias.Name != s.stagingAliasName && !s.spreadAliases[alias.Name] && !deferredGlobals[alias.Name] {
 			stagedOwners[alias.Name] = true
 		}
 	}
@@ -1583,11 +1695,11 @@ func (s *stageSelector) evaluateUnresolved(root *parser.RootNode) error {
 		case *parser.ModuleNode:
 			continue
 		case *parser.FunctionDefNode:
-			if reachableFunctions[node] || node.MethodOwner != "" && stagedOwners[node.MethodOwner] && !node.DeferredStage {
+			if !s.hasPendingProvisionalSyntax(node) && (reachableFunctions[node] || node.MethodOwner != "" && stagedOwners[node.MethodOwner] && !node.DeferredStage) {
 				staged.Body = append(staged.Body, node)
 			}
 		case *parser.TypeAliasNode:
-			if node.Name != s.stagingAliasName && !s.spreadAliases[node.Name] {
+			if node.Name != s.stagingAliasName && !s.spreadAliases[node.Name] && !deferredGlobals[node.Name] {
 				staged.Body = append(staged.Body, node)
 			}
 		case *parser.DeclarationNode:
@@ -1647,6 +1759,9 @@ func (s *stageSelector) evaluateUnresolved(root *parser.RootNode) error {
 		}
 		operand = s.inlineStageExpression(parser.CloneSyntax(operand).(parser.ExpressionNode))
 		var resultType parser.TypeNode
+		if s.arrayLengthExpressions[expression] {
+			resultType = &parser.NamedTypeNode{Name: "usz", Loc: expression.GetLoc()}
+		}
 		if s.statementExpressions[expression] {
 			if block, ok := operand.(*parser.BlockNode); ok {
 				// A block ending in a declaration or other statement has no result.
@@ -1754,9 +1869,35 @@ func (s *stageSelector) evaluateUnresolved(root *parser.RootNode) error {
 	return nil
 }
 
-// hasPendingRepeatedSlice walks syntax only; semantic objects and source
+// hasPendingProvisionalSyntax walks syntax only; semantic objects and source
 // locations are not part of the provisional expression tree.
-func (s *stageSelector) hasPendingRepeatedSlice(node parser.Node) bool {
+func (s *stageSelector) hasPendingProvisionalSyntax(node parser.Node) bool {
+	pendingExpressions := s.unresolved
+	if s.provisionalPending != nil {
+		pendingExpressions = s.provisionalPending
+	}
+	return walkProvisionalSyntax(node, func(node parser.Node) bool {
+		if literal, ok := node.(*parser.SliceLiteralNode); ok && literal.RepeatAmount != nil {
+			if _, pending := pendingExpressions[literal.RepeatAmount]; pending {
+				return true
+			}
+		}
+		if array, ok := node.(*parser.ArrayTypeNode); ok && s.arrayLengthExpressions[array.Length] {
+			_, pending := pendingExpressions[array.Length]
+			return pending
+		}
+		return false
+	})
+}
+
+func referencesDeferredType(node parser.Node, deferred map[string]bool) bool {
+	return walkProvisionalSyntax(node, func(node parser.Node) bool {
+		name, ok := node.(*parser.NamedTypeNode)
+		return ok && name.ModName == "" && deferred[name.Name]
+	})
+}
+
+func walkProvisionalSyntax(node parser.Node, matches func(parser.Node) bool) bool {
 	var walk func(reflect.Value) bool
 	walk = func(value reflect.Value) bool {
 		if !value.IsValid() {
@@ -1769,10 +1910,8 @@ func (s *stageSelector) hasPendingRepeatedSlice(node parser.Node) bool {
 			if value.IsNil() {
 				return false
 			}
-			if literal, ok := value.Interface().(*parser.SliceLiteralNode); ok && literal.RepeatAmount != nil {
-				if _, pending := s.unresolved[literal.RepeatAmount]; pending {
-					return true
-				}
+			if syntax, ok := value.Interface().(parser.Node); ok && matches(syntax) {
+				return true
 			}
 			if value.Elem().Type().PkgPath() != "github.com/marzeq/qk/parser" {
 				return false
