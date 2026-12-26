@@ -5,7 +5,7 @@
       "positive": ["basic_syntax/values", "basic_syntax/array_length_comptime", "basic_syntax/array_repetition_comptime", "basic_syntax/array_repetition_import", "basic_syntax/global_slice_backing", "basic_syntax/global_staged_slice_count", "basic_syntax/float_literal_rounding", "basic_syntax/global_acyclic_initialization", "basic_syntax/global_forward_initialization"],
       "negative": [
         "diagnostics/array_repetition_wrong_type", "diagnostics/array_repetition_length_mismatch", "diagnostics/array_repetition_runtime_count", "diagnostics/array_repetition_shadowed_count", "diagnostics/array_length_cycle", "diagnostics/array_length_runtime_local", "diagnostics/array_length_wrong_type", "diagnostics/array_length_staged_wrong_type", "diagnostics/array_length_negative", "diagnostics/global_slice_dynamic_count",
-        "basic_syntax/immutable_assignment",
+        "basic_syntax/immutable_assignment", "diagnostics/immutable_field_capabilities", "diagnostics/immutable_slice_field_reassignment", "diagnostics/immutable_pointer_field_reassignment", "diagnostics/immutable_slice_field_write", "diagnostics/immutable_pointer_field_write", "diagnostics/immutable_slice_field_reference", "diagnostics/immutable_pointer_field_reference", "diagnostics/immutable_value_field_reference",
         "basic_syntax/overflow",
         "basic_syntax/malformed_literal",
         "basic_syntax/void_no_initializer",
@@ -35,6 +35,7 @@
       "name": "aggregate types",
       "positive": [
         "types/aggregates",
+        "types/mutable_field_capabilities",
         "types/imported_recursive_alias_constructor"
       ],
       "negativeNotApplicable": true

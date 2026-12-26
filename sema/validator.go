@@ -725,10 +725,9 @@ func (v *Validator) validateMutablePlace(expr parser.ExpressionNode, reference b
 	return true
 }
 
-// validateMutableAccessPath validates every storage/view boundary used to
-// reach a mutation. Pointer bindings are capabilities, so the binding itself
-// need not be mutable, but every pointer that is dereferenced must be *mut.
-// Mutable slices similarly carry element-write capability in their type.
+// validateMutableAccessPath follows value storage until a pointer or slice
+// boundary. A mutable pointer or slice carries permission to mutate its
+// referent independently of the storage containing that capability.
 func (v *Validator) validateMutableAccessPath(expr parser.ExpressionNode, requireMutableRoot bool, reference bool) bool {
 	switch e := expr.(type) {
 	case *parser.IdentifierNode:
@@ -769,21 +768,17 @@ func (v *Validator) validateMutableAccessPath(expr parser.ExpressionNode, requir
 		if e.ResolvedIdentifier != nil {
 			return v.validateMutableAccessPath(e.ResolvedIdentifier, requireMutableRoot, reference)
 		}
-		if !v.validateMutableAccessPath(e.Subject, requireMutableRoot, reference) {
-			return false
-		}
-		if types.HasError(e.Subject.GetType()) {
-			return false
-		}
 		if pointer, ok := types.Underlying(e.Subject.GetType()).(types.PointerType); ok {
+			v.validateExpr(e.Subject)
+			if types.HasError(e.Subject.GetType()) {
+				return false
+			}
 			return v.validateMutablePointerBoundary(e, pointer, reference)
 		}
-		return true
+		return v.validateMutableAccessPath(e.Subject, requireMutableRoot, reference)
 
 	case *parser.IndexExprNode:
-		if !v.validateMutableAccessPath(e.Subject, requireMutableRoot, reference) {
-			return false
-		}
+		v.validateExpr(e.Subject)
 		switch subject := types.Underlying(e.Subject.GetType()).(type) {
 		case types.SliceType:
 			if !subject.Mutable {
@@ -795,7 +790,7 @@ func (v *Validator) validateMutableAccessPath(expr parser.ExpressionNode, requir
 				return false
 			}
 		case types.ArrayType:
-			return true
+			return v.validateMutableAccessPath(e.Subject, requireMutableRoot, reference)
 		case types.PointerType:
 			return v.validateMutablePointerBoundary(e, subject, reference)
 		case types.ErrorType:
@@ -821,7 +816,8 @@ func (v *Validator) validateMutableAccessPath(expr parser.ExpressionNode, requir
 		if !ok {
 			return false
 		}
-		if !v.validateMutableAccessPath(e.Operand, requireMutableRoot, reference) {
+		v.validateExpr(e.Operand)
+		if types.HasError(e.Operand.GetType()) {
 			return false
 		}
 		return v.validateMutablePointerBoundary(e, pointer, reference)

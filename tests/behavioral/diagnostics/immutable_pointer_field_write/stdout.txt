@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:12:3
+  10 |   let _ = holder
+  11 |   let _ = readonly
+  12 |   readonly.pointer.value = 2
+     |   ^^^^^^^^^^^^^^^^^^^^^^
+  13 | }
+  14 | 
+
+cannot assign through immutable pointer

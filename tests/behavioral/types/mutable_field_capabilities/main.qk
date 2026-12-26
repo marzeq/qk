@@ -1,0 +1,41 @@
+module main
+
+let Record = struct { value: i32, array: [2]i32 }
+let Holder = struct { view: []mut i32, pointer: *mut Record }
+let Outer = struct { inner: Holder }
+
+let exercise(): i32 {
+  let view: []mut i32 = [1, 2]
+  let mut record: Record = .{value = 3, array = [4, 5]}
+  let holder: Holder = .{view = view, pointer = record.&mut}
+  let outer: Outer = .{inner = holder}
+  let readonly = outer.&
+  holder.view[0] = 10
+  holder.pointer.*.value = 20
+  readonly.inner.view[1] = 30
+  readonly.inner.pointer.value = 40
+  let element = holder.view[0].&mut
+  element.* += 1
+  let field = holder.pointer.value.&mut
+  field.* += 1
+  let array_view: []mut i32 = holder.pointer.array[:]
+  array_view[0] = 50
+  for item.&mut in holder.pointer.array { item.* += 1 }
+  return holder.view[0] + holder.view[1] + record.value + record.array[0] + record.array[1]
+}
+
+let nested(): i32 {
+  let mut record: Record = .{value = 1, array = [2, 3]}
+  let pointers: [1]*mut Record = [record.&mut]
+  pointers[0].value = 4
+  let arrays: []mut [2]i32 = [[5, 6]]
+  let view: []mut i32 = arrays[0][:]
+  view[1] = 7
+  return record.value + arrays[0][1]
+}
+
+let main() {
+  assert(exercise() == 139)
+  assert($exercise() == 139)
+  assert(nested() == 11 && $nested() == 11)
+}

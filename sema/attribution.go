@@ -1489,8 +1489,17 @@ func mutableArrayPlace(expr parser.ExpressionNode) bool {
 		if n.ResolvedIdentifier != nil {
 			return mutableArrayPlace(n.ResolvedIdentifier)
 		}
+		if pointer, ok := types.Underlying(n.Subject.GetType()).(types.PointerType); ok {
+			return pointer.Mutable
+		}
 		return mutableArrayPlace(n.Subject)
 	case *parser.IndexExprNode:
+		switch subject := types.Underlying(n.Subject.GetType()).(type) {
+		case types.SliceType:
+			return subject.Mutable
+		case types.PointerType:
+			return subject.Mutable
+		}
 		return mutableArrayPlace(n.Subject)
 	case *parser.UnaryOpNode:
 		if n.Op == parser.UnaryOpDereference {

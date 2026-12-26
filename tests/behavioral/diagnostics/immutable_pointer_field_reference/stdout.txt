@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:12:11
+  10 |   let _ = holder
+  11 |   let _ = readonly
+  12 |   let _ = readonly.pointer.value.&mut
+     |           ^^^^^^^^^^^^^^^^^^^^^^
+  13 | }
+  14 | 
+
+cannot take mutable reference through immutable pointer

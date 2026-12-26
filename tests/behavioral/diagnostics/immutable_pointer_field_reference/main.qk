@@ -1,0 +1,13 @@
+module main
+let Record = struct { value: i32 }
+let Holder = struct { view: []mut i32, pointer: *mut Record, number: i32 }
+let Readonly = struct { view: []i32, pointer: *Record }
+let main() {
+  let mut record: Record = .{value = 1}
+  let view: []mut i32 = [1]
+  let holder: Holder = .{view = view, pointer = record.&mut, number = 1}
+  let readonly: Readonly = .{view = view, pointer = record.&}
+  let _ = holder
+  let _ = readonly
+  let _ = readonly.pointer.value.&mut
+}
