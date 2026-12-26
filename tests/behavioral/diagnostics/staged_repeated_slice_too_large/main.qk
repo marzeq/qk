@@ -1,0 +1,6 @@
+module main
+let huge(): usz {
+  let values: []i32 = [7; 1048577]
+  return len(values)
+}
+let main() { let _ = $huge() }

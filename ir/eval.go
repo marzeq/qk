@@ -444,6 +444,34 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 			case Alloca:
 				value := zeroEvalValue(frame.slotType(instruction.Slot))
 				frame.slots[instruction.Slot] = &value
+			case AllocaArray:
+				count, err := e.operand(instruction.Count, frame)
+				if err != nil {
+					return EvalValue{}, err
+				}
+				if count.Integer == nil || !count.Integer.IsUint64() || count.Integer.BitLen() >= strconv.IntSize {
+					return EvalValue{}, fmt.Errorf("compile-time allocation count is invalid")
+				}
+				length := int(count.Integer.Uint64())
+				arrayType := types.ArrayType{Base: instruction.Element, Length: length}
+				// Bound the evaluator's aggregate representation, including nested
+				// zero-sized elements, before constructing it.
+				if evalStorageNodes(arrayType, 1<<20) > 1<<20 {
+					return EvalValue{}, fmt.Errorf("compile-time allocation exceeds evaluator storage limit")
+				}
+				elementSize, _, err := qktarget.LayoutOf(instruction.Element, e.TargetTriple)
+				if err != nil {
+					return EvalValue{}, err
+				}
+				bits, _ := qktarget.PointerBits(e.TargetTriple)
+				if bits > 0 {
+					bytes := new(big.Int).Mul(count.Integer, big.NewInt(int64(elementSize)))
+					if bytes.BitLen() > bits {
+						return EvalValue{}, fmt.Errorf("compile-time allocation exceeds target address space")
+					}
+				}
+				storage := zeroEvalValue(arrayType)
+				frame.values[instruction.Dest] = EvalValue{Type: frame.function.ValueType(instruction.Dest), pointer: &evalPointer{root: &storage}}
 			case Load:
 				value, ok := frame.slots[instruction.Slot]
 				if !ok {
@@ -540,7 +568,11 @@ func (e *Evaluator) run(name string, arguments []EvalValue, depth int) (EvalValu
 				}
 				pointer := &evalPointer{root: base.pointer.root, globalName: base.pointer.globalName, evaluator: base.pointer.evaluator, path: path}
 				if _, err := pointer.load(); err != nil {
-					return EvalValue{}, fmt.Errorf("compile-time index is out of range")
+					// An address at the end of an allocation is valid for an
+					// empty slice, although loading or storing through it is not.
+					if !pointer.isOnePastEnd() {
+						return EvalValue{}, fmt.Errorf("compile-time index is out of range")
+					}
 				}
 				frame.values[instruction.Dest] = EvalValue{Type: frame.function.ValueType(instruction.Dest), pointer: pointer}
 			case LoadPtr:
@@ -1929,6 +1961,53 @@ func evalStringValue(value string) EvalValue {
 	}}
 }
 
+// evalStorageNodes counts the evaluator values needed for a zero value,
+// saturating above limit so nested arrays cannot overflow the host allocation.
+func evalStorageNodes(typ types.Type, limit uint64) uint64 {
+	if typ == nil {
+		return 1
+	}
+	switch value := types.Underlying(typ).(type) {
+	case types.ArrayType:
+		if value.Length < 0 {
+			return limit + 1
+		}
+		if value.Length == 0 {
+			return 1
+		}
+		element := evalStorageNodes(value.Base, limit)
+		if element > limit || uint64(value.Length) > (limit-1)/element {
+			return limit + 1
+		}
+		return 1 + uint64(value.Length)*element
+	case types.StructType:
+		total := uint64(1)
+		for _, field := range value.Fields {
+			fieldNodes := evalStorageNodes(field.R, limit)
+			if fieldNodes > limit-total {
+				return limit + 1
+			}
+			total += fieldNodes
+		}
+		return total
+	case types.SliceType, types.TraitPointerType:
+		return 3
+	case types.UnionType:
+		return 2
+	case types.MultipleReturnType:
+		total := uint64(1)
+		for _, field := range value.Types {
+			fieldNodes := evalStorageNodes(field, limit)
+			if fieldNodes > limit-total {
+				return limit + 1
+			}
+			total += fieldNodes
+		}
+		return total
+	}
+	return 1
+}
+
 func zeroEvalValue(typ types.Type) EvalValue {
 	if typ != nil && types.Underlying(typ).Equals(types.PrimitiveBool) {
 		return EvalBool(false)
@@ -2110,6 +2189,28 @@ func (p *evalPointer) load() (EvalValue, error) {
 		value = value.Aggregate[step.index]
 	}
 	return value, nil
+}
+
+func (p *evalPointer) isOnePastEnd() bool {
+	if len(p.path) == 0 {
+		return false
+	}
+	last := p.path[len(p.path)-1]
+	if last.union || last.index < 0 {
+		return false
+	}
+	parent := *p
+	parent.path = p.path[:len(p.path)-1]
+	value, err := parent.load()
+	if err != nil {
+		return false
+	}
+	switch types.Underlying(value.Type).(type) {
+	case types.ArrayType, types.StructType:
+		return last.index == len(value.Aggregate)
+	default:
+		return false
+	}
 }
 
 func (p *evalPointer) store(value EvalValue) error {

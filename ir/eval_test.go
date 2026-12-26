@@ -137,6 +137,57 @@ func TestEvaluatorWrapsTypedIntegerArithmetic(t *testing.T) {
 	}
 }
 
+func TestEvaluatorAllocaArray(t *testing.T) {
+	pointerType := types.PointerType{Base: types.PrimitiveI32}
+	function := NewFunction("allocate", LinkageInternal, nil)
+	function.Signature = FunctionSignature{ReturnType: pointerType}
+	entry := function.NewBlock("entry")
+	function.Entry = entry.ID
+	result := function.NewValueOfType(pointerType)
+	entry.Instr = []Instr{
+		AllocaArray{Dest: result, Element: types.PrimitiveI32, Count: IntConstOperand("2", types.PrimitiveUsz)},
+		Return{HasValue: true, Value: ValueOperand(result, pointerType)},
+	}
+	evaluator := NewEvaluator(&Module{Functions: []*Function{function}})
+	first, err := evaluator.Run("allocate")
+	if err != nil || first.pointer == nil || len(first.pointer.root.Aggregate) != 2 {
+		t.Fatalf("first allocation = %#v, %v", first, err)
+	}
+	second, err := evaluator.Run("allocate")
+	if err != nil || second.pointer == nil || first.pointer.root == second.pointer.root {
+		t.Fatalf("allocations do not have independent storage: %#v, %v", second, err)
+	}
+	firstElement := *first.pointer
+	firstElement.path = []evalPath{{index: 0, typ: types.PrimitiveI32}}
+	if err := firstElement.store(EvalInteger(big.NewInt(4), types.PrimitiveI32)); err != nil {
+		t.Fatal(err)
+	}
+	if got := second.pointer.root.Aggregate[0].Integer; got == nil || got.Sign() != 0 {
+		t.Fatal("writing one allocation changed another")
+	}
+}
+
+func TestEvaluatorAllocaArrayRejectsInvalidCount(t *testing.T) {
+	for _, count := range []string{"-1", "9223372036854775807"} {
+		t.Run(count, func(t *testing.T) {
+			pointerType := types.PointerType{Base: types.PrimitiveI32}
+			function := NewFunction("allocate", LinkageInternal, nil)
+			function.Signature = FunctionSignature{ReturnType: pointerType}
+			entry := function.NewBlock("entry")
+			function.Entry = entry.ID
+			result := function.NewValueOfType(pointerType)
+			entry.Instr = []Instr{
+				AllocaArray{Dest: result, Element: types.PrimitiveI32, Count: IntConstOperand(count, types.PrimitiveI64)},
+				Return{HasValue: true, Value: ValueOperand(result, pointerType)},
+			}
+			_, err := NewEvaluator(&Module{Functions: []*Function{function}}).Run("allocate")
+			if err == nil || !strings.Contains(err.Error(), "compile-time allocation") {
+				t.Fatalf("expected allocation diagnostic, got %v", err)
+			}
+		})
+	}
+}
+
 func TestEvaluatorRejectsOnlyExecutedUnavailableInstruction(t *testing.T) {
 	function := NewFunction("choose", LinkageInternal, nil)
 	function.Signature = FunctionSignature{ParamTypes: []types.Type{types.PrimitiveBool}, ReturnType: types.PrimitiveI32}
