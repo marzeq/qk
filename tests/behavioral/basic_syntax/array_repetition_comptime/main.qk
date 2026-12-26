@@ -1,0 +1,44 @@
+module main
+let count(): usz = 2
+let identity($N: usz): usz = N
+let generic($N: usz): [2]i32 = [2; identity(N)]
+let Two = [2]i32
+let Consumer = struct {
+  let consume(self, values: [2]i32): i32 { let _ = self; return values[1] }
+}
+let Holder = struct { values: [2]i32 }
+let computed: [count()]i32 = [6; count()]
+let global: [2]i32 = [7; count()]
+let returned(): [2]i32 = [8; count()]
+let consume(values: [2]i32): i32 = values[1]
+let mut calls: i32 = 0
+let dynamic_count(): usz { calls += 1; return 2 }
+let main() {
+  let generic_values = generic($2)
+  assert(len(generic_values) == 2 && generic_values[1] == 2)
+  let consumer: Consumer = .{}
+  assert(consumer.consume([4; count()]) == 4)
+  let values: [2]i32 = [7; count()]
+  let alias_value: Two = [9; count()]
+  let nested: [2][2]i32 = [[3; count()]; count()]
+  let mut holder: Holder = .{values = [4; count()]}
+  let mut inferred = returned()
+  inferred = [5; count()]
+  let conditional: [2]i32 = if true { [1; count()] } else { [2; count()] }
+  let mut assigned: [2]i32 = [0, 0]
+  assigned = [5; count()]
+  holder.values = [4; count()]
+  let mut nested_assigned: [2][2]i32 = [[0, 0], [0, 0]]
+  nested_assigned[0] = [5; count()]
+  let runtime: []i32 = [6; dynamic_count()]
+  let mut shadowed: []i32 = [0; 1]
+  {
+    let shadowed: [2]i32 = [1; count()]
+    assert(shadowed[0] == 1)
+  }
+  shadowed = [6; dynamic_count()]
+  assert(values[0] == 7 && values[1] == 7 && global[1] == 7)
+  assert(alias_value[1] == 9 && returned()[0] == 8 && consume([3; count()]) == 3)
+  assert(nested[1][1] == 3 && holder.values[1] == 4 && assigned[1] == 5 && nested_assigned[0][1] == 5 && inferred[0] == 5 && conditional[1] == 1 && computed[1] == 6)
+  assert(calls == 2 && len(runtime) == 2 && runtime[1] == 6 && len(shadowed) == 2)
+}

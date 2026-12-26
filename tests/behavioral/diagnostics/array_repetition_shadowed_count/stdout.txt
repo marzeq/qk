@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:5:24
+   3 | let main() {
+   4 |   let count: usz = 3
+   5 |   let values: [2]i32 = [7; count]
+     |                        ^^^^^^^^^^
+   6 |   let _ = values
+   7 | }
+
+array repetition count must be a compile-time integer

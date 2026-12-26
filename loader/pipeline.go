@@ -44,6 +44,9 @@ func compileSelectedModules(mods map[string]*ModuleInfo, mainModule string, orde
 			break
 		}
 	}
+	if errors := analyser.ResolveArrayRepetitions(); len(errors) != 0 {
+		return nil, errors
+	}
 	result := &CompiledModules{
 		IRModules:     generateIRModules(mods, mainModule, order, analyser.GlobalInitializationDependencies(), executable),
 		Templates:     make(map[string][]ir.ParameterizedTemplate, len(order)),

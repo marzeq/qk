@@ -1,0 +1,9 @@
+module main
+import dependency dep
+let values: [2]i32 = [7; dep.count()]
+let typed: dep.Two = [8; dep.count()]
+let holder: dep.Holder = .{values = [4; dep.count()]}
+let main() {
+  assert(values[1] == 7 && typed[0] == 8)
+  assert(dep.consume([9; dep.count()]) == 9 && holder.values[1] == 4)
+}

@@ -1,0 +1,9 @@
+Error: <CASE>/main.qk:4:28
+   2 | let count(): i32 = 2
+   3 | let main() {
+   4 |   let values: [2]i32 = [7; count()]
+     |                            ^^^^^^^
+   5 |   let _ = values
+   6 | }
+
+cannot use i32 as usz

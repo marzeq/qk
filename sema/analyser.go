@@ -15,6 +15,15 @@ type moduleState struct {
 	importAliases map[string]string
 }
 
+// DeferredArrayRepetition is a count whose fixed-array context was resolved
+// semantically but whose value still requires compile-time execution.
+type DeferredArrayRepetition struct {
+	Literal *parser.SliceLiteralNode
+	Length  int
+	Module  string
+	Root    *parser.RootNode
+}
+
 type Analyser struct {
 	pointerBits                   int
 	targetTriple                  string
@@ -47,6 +56,9 @@ type Analyser struct {
 	visitedFunctions              map[*parser.FunctionDefNode]bool
 	deferredStageSelector         func(*parser.FunctionDefNode, *parser.RootNode, map[string]types.Type) error
 	deferredTypeSelector          func(*parser.TypeAliasNode, *parser.RootNode, map[string]types.Type) (parser.TypeNode, error)
+	arrayRepetitionStaging        bool
+	deferredArrayRepetitions      []DeferredArrayRepetition
+	arrayRepetitionResolver       func([]DeferredArrayRepetition) []error
 	initializationDependencies    map[*symbols.Symbol]map[*symbols.Symbol]parser.Node
 }
 
@@ -56,6 +68,18 @@ func (a *Analyser) SetTarget(triple string) {
 }
 
 func (a *Analyser) SetStaging(staging bool) { a.staging = staging }
+
+func (a *Analyser) SetArrayRepetitionResolver(resolve func([]DeferredArrayRepetition) []error) {
+	a.arrayRepetitionResolver = resolve
+	a.arrayRepetitionStaging = resolve != nil
+}
+
+func (a *Analyser) ResolveArrayRepetitions() []error {
+	if a.arrayRepetitionResolver == nil || len(a.deferredArrayRepetitions) == 0 {
+		return nil
+	}
+	return a.arrayRepetitionResolver(a.deferredArrayRepetitions)
+}
 
 func (a *Analyser) SetDemandLibraryBodies(enabled bool) { a.demandLibraryBodies = enabled }
 

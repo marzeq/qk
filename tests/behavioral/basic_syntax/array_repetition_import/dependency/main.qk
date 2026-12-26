@@ -1,0 +1,5 @@
+module dependency
+pub let count(): usz = 2
+pub let Two = [2]i32
+pub let Holder = struct { values: Two }
+pub let consume(values: Two): i32 = values[1]

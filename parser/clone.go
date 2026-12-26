@@ -14,7 +14,8 @@ var (
 )
 
 // CloneSyntax makes an independent copy of an AST node while discarding all
-// semantic information attached by analysis.
+// semantic information attached by analysis. Inserted casts retain their
+// resolved target because they have no source-level type annotation.
 func CloneSyntax(node Node) Node {
 	if node == nil {
 		return nil
@@ -50,6 +51,14 @@ type clonePointer struct {
 func cloneSyntaxValue(value reflect.Value, pointers map[clonePointer]reflect.Value) reflect.Value {
 	if !value.IsValid() {
 		return value
+	}
+	if value.Type() == reflect.TypeOf((*CastNode)(nil)) && !value.IsNil() {
+		cast := value.Interface().(*CastNode)
+		if cast.ToType == nil && cast.Type != nil {
+			copy := *cast
+			copy.ToType = &ResolvedTypeNode{Value: cast.Type, Loc: cast.Loc}
+			return cloneSyntaxValue(reflect.ValueOf(&copy), pointers)
+		}
 	}
 	if value.Type() == reflect.TypeOf((*ResolvedTypeNode)(nil)) && !value.IsNil() {
 		resolved := value.Interface().(*ResolvedTypeNode)

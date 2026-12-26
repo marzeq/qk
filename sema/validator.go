@@ -3915,7 +3915,19 @@ func (v *Validator) validateSliceLiteralWithExpected(n *parser.SliceLiteralNode,
 		}
 		if expectedLength >= 0 {
 			if size < 0 {
-				v.errorf(n, "array repetition count must be a compile-time integer")
+				if v.analyser.arrayRepetitionStaging {
+					if v.validatingTemplate && v.currentFunction != nil {
+						if template := v.analyser.parameterizedFunctions[v.currentFunction]; template != nil {
+							template.node.DeferredStage = true
+						}
+					} else {
+						v.analyser.deferredArrayRepetitions = append(v.analyser.deferredArrayRepetitions, DeferredArrayRepetition{
+							Literal: n, Length: expectedLength, Module: v.analyser.currentMod, Root: v.analyser.currentState.root,
+						})
+					}
+				} else {
+					v.errorf(n, "array repetition count must be a compile-time integer")
+				}
 			} else if size != expectedLength {
 				v.errorf(n, "cannot assign repeated literal of length %d to %v", size, expected)
 			}
